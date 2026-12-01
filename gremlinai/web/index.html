@@ -3,416 +3,510 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>GremlinAI — Autonomous UAT Platform</title>
+<title>GremlinAI — Autonomous Browser QA Studio</title>
 <link rel="stylesheet" href="/static/styles.css">
 <link rel="stylesheet" href="/static/polish.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
-<body class="apple-theme">
+<body class="gremlin-theme">
 
-<!-- ── Apple-style Glass Top Navigation Bar ── -->
+<!-- ── Precision 52px Topbar ── -->
 <header class="topbar">
-  <div class="topbar-content">
-    <div class="topbar-left">
-      <div class="brand">
-        <svg class="brand-logo" viewBox="0 0 40 40" aria-hidden="true" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="gremlin-face" x1="8" y1="7" x2="32" y2="36" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#6D7CFF"/><stop offset="1" stop-color="#3155F6"/>
-            </linearGradient>
-          </defs>
-          <path d="M12.4 15.6 5.8 8.9c-.8-.8.1-2.1 1.1-1.7l10 3.4M27.6 15.6l6.6-6.7c.8-.8-.1-2.1-1.1-1.7l-10 3.4" fill="#8390FF" stroke="#3155F6" stroke-width="1.8" stroke-linejoin="round"/>
-          <path d="M8.5 20.1c0-7.9 5-12.6 11.5-12.6s11.5 4.7 11.5 12.6v6.7c0 6.6-4.6 9.8-11.5 9.8S8.5 33.4 8.5 26.8v-6.7Z" fill="url(#gremlin-face)"/>
-          <path d="M11.5 19.2c1.4-2.8 4.7-4.5 8.5-4.5s7.1 1.7 8.5 4.5" stroke="#BFC7FF" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>
-          <ellipse cx="15.2" cy="23" rx="4.15" ry="4.55" fill="white"/>
-          <ellipse cx="24.8" cy="23" rx="4.15" ry="4.55" fill="white"/>
-          <circle cx="15.9" cy="23.7" r="1.9" fill="#111A48"/>
-          <circle cx="24.1" cy="23.7" r="1.9" fill="#111A48"/>
-          <circle cx="16.55" cy="23.05" r=".65" fill="white"/>
-          <circle cx="24.75" cy="23.05" r=".65" fill="white"/>
-          <path d="M17.1 30c1.75 1.25 4.05 1.25 5.8 0" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>
-        <span class="brand-title">GremlinAI</span>
-        <span class="brand-pill">Autonomous UAT</span>
-      </div>
+  <div class="topbar-left">
+    <div class="brand">
+      <svg class="brand-logo" viewBox="0 0 40 40" aria-hidden="true" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="gremlin-face" x1="8" y1="7" x2="32" y2="36" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FF6B35"/><stop offset="1" stop-color="#E64A19"/>
+          </linearGradient>
+        </defs>
+        <path d="M12.4 15.6 5.8 8.9c-.8-.8.1-2.1 1.1-1.7l10 3.4M27.6 15.6l6.6-6.7c.8-.8-.1-2.1-1.1-1.7l-10 3.4" fill="#FF6B35" stroke="#E64A19" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M8.5 20.1c0-7.9 5-12.6 11.5-12.6s11.5 4.7 11.5 12.6v6.7c0 6.6-4.6 9.8-11.5 9.8S8.5 33.4 8.5 26.8v-6.7Z" fill="url(#gremlin-face)"/>
+        <ellipse cx="15.2" cy="23" rx="4.1" ry="4.5" fill="#0B101C"/>
+        <ellipse cx="24.8" cy="23" rx="4.1" ry="4.5" fill="#0B101C"/>
+        <circle cx="15.9" cy="23.5" r="1.7" fill="#F8FAFC"/>
+        <circle cx="24.1" cy="23.5" r="1.7" fill="#F8FAFC"/>
+        <path d="M17.1 30c1.75 1.1 4.05 1.1 5.8 0" stroke="#0B101C" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-title">GremlinAI</span>
+      <span class="brand-sep">/</span>
+      <span class="brand-env">workspace</span>
     </div>
 
-    <!-- Active run summary pill (visible during execution) -->
-    <div class="topbar-center" id="topbar-summary" style="display:none;">
-      <span class="active-url-badge" id="summary-url">http://localhost:5001</span>
-      <span class="summary-divider">•</span>
-      <span class="summary-status-badge" id="summary-step-info">Executing...</span>
-    </div>
+    <button type="button" class="sidebar-toggle-btn" id="config-collapse-btn" onclick="toggleConfigPanel()" title="Toggle configuration sidebar" aria-expanded="true">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="2.5" width="12" height="11" rx="2"/>
+        <line x1="6" y1="2.5" x2="6" y2="13.5"/>
+      </svg>
+    </button>
+  </div>
 
-    <div class="topbar-right">
-      <div class="provider-chip" id="provider-badge" title="Active AI provider & models">
-        <span class="provider-indicator"></span>
-        <span id="provider-name">Loading…</span>
-      </div>
-      <div class="status-chip idle" id="status-pill">
-        <span class="status-dot"></span>
-        <span id="status-text">Ready</span>
-      </div>
-      <button class="icon-button" id="config-toggle-btn" onclick="toggleConfigPanel()" title="Toggle test configuration">
-        <span>⚙️</span>
-      </button>
+  <!-- Active run summary pill -->
+  <div class="topbar-center" id="topbar-summary" style="display:none;">
+    <span class="active-url-badge" id="summary-url">http://localhost:5001</span>
+    <span class="summary-divider">·</span>
+    <span class="summary-status-badge" id="summary-step-info">Running</span>
+  </div>
+
+  <div class="topbar-right">
+    <button type="button" class="model-pill-btn" id="provider-badge" onclick="openApiSettings()" title="Select AI model &amp; configure API key">
+      <span class="provider-indicator" id="provider-indicator"></span>
+      <span class="model-pill-text" id="provider-name">Loading model…</span>
+      <span class="provider-key-badge" id="provider-key-badge">API</span>
+    </button>
+
+    <div class="status-chip idle" id="status-pill">
+      <span class="status-dot"></span>
+      <span id="status-text">Ready</span>
     </div>
   </div>
 </header>
 
-<!-- ── Main Workspace Container ── -->
-<div class="app-container">
-
-  <!-- ── Alert Banner (Shows when AI is stuck or LLM fails) ── -->
-  <div class="apple-alert-banner" id="error-banner" style="display:none;">
-    <div class="alert-icon">⚠️</div>
-    <div class="alert-content">
-      <strong id="alert-title">Execution Stopped</strong>
-      <span id="alert-desc">AI agent detected stagnation or LLM provider stopped responding.</span>
-    </div>
-    <button class="alert-dismiss" onclick="dismissAlert()">&times;</button>
+<!-- ── Alert Banner (Overlay Toast under Topbar) ── -->
+<div class="alert-banner" id="error-banner" style="display:none;">
+  <span class="alert-dot"></span>
+  <div class="alert-content">
+    <strong id="alert-title">Notice</strong>
+    <span id="alert-desc"></span>
   </div>
+  <button class="alert-dismiss" onclick="dismissAlert()" aria-label="Dismiss">&times;</button>
+</div>
 
-  <!-- ── Hero ── -->
-  <section class="hero">
-    <span class="hero-eyebrow"><i></i> Autonomous quality assurance</span>
-    <h1>Ship with <span>proof</span>, not guesswork.</h1>
-    <p>Turn a user story into an evidence-backed sign-off. GremlinAI plans the tests, drives a real browser, and verifies every critical flow.</p>
-    </section>
+<!-- ── 3-Column Studio Workspace ── -->
+<div class="studio-shell" id="studio-shell">
 
-  <!-- ── Stage 1: Minimalist Input Configuration Panel ── -->
-  <section class="apple-card config-panel" id="config-panel">
-    <div class="card-header-row">
-      <div>
-        <h2 class="card-title">Test Configuration</h2>
-        <p class="card-subtitle">Define the target URL and acceptance criteria to generate an interactive test plan.</p>
+  <!-- ══ LEFT RAIL: Configuration & Run Controls ══ -->
+  <aside class="studio-sidebar" id="config-panel">
+    <div class="sidebar-scroll">
+
+      <!-- Mode Switcher -->
+      <div class="sidebar-section">
+        <div class="workflow-tabs" role="tablist">
+          <button type="button" class="workflow-tab active" id="tab-direct" onclick="setWorkflowMode('direct')">Direct</button>
+          <button type="button" class="workflow-tab" id="tab-story" onclick="setWorkflowMode('story')">UAT Suite</button>
+          <button type="button" class="workflow-tab" id="tab-interactive" onclick="setWorkflowMode('interactive')">Live</button>
+        </div>
+        <p class="mode-caption" id="config-card-subtitle">Run a direct UI task or test assertion without a formal test plan.</p>
       </div>
-      <div class="header-actions">
-        <button type="button" class="apple-btn apple-btn-secondary apple-btn-sm" onclick="loadDemoStory()">
-          ✨ Load Demo Store
-        </button>
-        <button type="button" class="apple-btn apple-btn-ghost apple-btn-sm config-collapse-btn" id="config-collapse-btn" onclick="toggleConfigPanel()" aria-expanded="true" aria-label="Collapse test configuration" title="Collapse test configuration">
-          <span class="collapse-icon">⌃</span>
-        </button>
-      </div>
-    </div>
 
-    <div class="config-body" id="config-body">
-    <div class="form-grid">
-      <div class="form-group flex-2">
-        <label for="url-input">Target Web Application URL</label>
-        <div class="input-container">
-          <input type="url" id="url-input" placeholder="http://localhost:5001 or https://app.example.com" value="http://localhost:5001">
-          <div class="quick-links">
-            <button type="button" class="quick-chip" onclick="setUrl('http://localhost:5001')">:5001</button>
+      <!-- Target URL -->
+      <div class="sidebar-section">
+        <div class="field-header">
+          <label for="url-input">Target URL</label>
+          <div class="inline-actions">
+            <button type="button" class="text-action" onclick="setUrl('http://localhost:5001')">:5001</button>
+            <span class="dot-sep">·</span>
+            <button type="button" class="text-action accent" onclick="loadDemoStory()">Load Demo</button>
           </div>
+        </div>
+        <input type="url" id="url-input" placeholder="http://localhost:5001" value="http://localhost:5001">
+      </div>
+
+      <!-- Mode 1: Direct Instruction / Task -->
+      <div id="direct-mode-view" class="sidebar-section mode-view-container">
+        <div class="field-header">
+          <label for="direct-instruction-input">Instruction</label>
+          <div class="mini-seg">
+            <button type="button" class="mode-pill-btn active" id="pill-mode-task" onclick="selectDirectSubMode('task')">Task</button>
+            <button type="button" class="mode-pill-btn" id="pill-mode-test" onclick="selectDirectSubMode('test')">Test</button>
+          </div>
+        </div>
+        <textarea id="direct-instruction-input" rows="3" placeholder="e.g. Add the ceramic mug to cart and open checkout">Add the ceramic mug to cart and verify cart badge shows 1</textarea>
+
+        <div class="field-group" style="margin-top:10px;">
+          <div class="field-header">
+            <label for="direct-expected-input">Expected Outcome <span class="opt">(optional)</span></label>
+          </div>
+          <input type="text" id="direct-expected-input" placeholder="Auto-inferred if left blank">
+        </div>
+
+        <div class="chip-grid">
+          <button type="button" class="preset-chip" onclick="setDirectPrompt('Add the ceramic mug to cart and verify cart badge shows 1', 'test')">Cart badge test</button>
+          <button type="button" class="preset-chip" onclick="setDirectPrompt('Add ceramic mug to cart and proceed to checkout', 'task')">Add &amp; checkout</button>
+          <button type="button" class="preset-chip" onclick="setDirectPrompt('Try logging in with demo@test.com and invalid password wrongpass', 'test')">Login validation</button>
+          <button type="button" class="preset-chip" onclick="setDirectPrompt('Fill in checkout shipping details with Jane Doe and 123 Main St', 'task')">Fill shipping</button>
         </div>
       </div>
 
-      <div class="form-group flex-1 action-group">
-        <label>&nbsp;</label>
-        <div class="button-cluster">
-          <button id="plan-btn" class="apple-btn apple-btn-primary" onclick="requestPlanDraft()">
-            <span>📋 Draft Test Plan</span>
-          </button>
-          <button id="direct-run-btn" class="apple-btn apple-btn-secondary" onclick="startDirectRun()" title="Skip review and execute immediately">
-            <span>▶ Direct Run</span>
-          </button>
-          <button id="stop-btn" class="apple-btn apple-btn-danger" onclick="stopRun()" style="display:none;">
-            <span>⏹ Stop Test</span>
-          </button>
+      <!-- Mode 2: User Story & UAT Suite -->
+      <div id="story-mode-view" class="sidebar-section mode-view-container" style="display:none;">
+        <div class="field-header">
+          <label for="story-input">User Story &amp; Acceptance Criteria</label>
+        </div>
+        <textarea id="story-input" rows="6" placeholder="As a shopper, I can log in, add items to my cart, and check out.&#10;AC1: Valid login opens catalog.&#10;AC2: Cart badge updates accurately.&#10;AC3: Invalid email shows validation error."></textarea>
+      </div>
+
+      <!-- Mode 3: Interactive Standby -->
+      <div id="interactive-mode-view" class="sidebar-section mode-view-container" style="display:none;">
+        <div class="standby-note">
+          <span class="standby-badge">INTERACTIVE</span>
+          <p>Opens a live Chromium browser session. Click and scroll directly inside the canvas, or send ad-hoc AI commands from the bottom prompt bar.</p>
         </div>
       </div>
-    </div>
 
-    <div class="form-group" style="margin-top:14px;">
-      <div class="label-row">
-        <label for="story-input">User Story &amp; Acceptance Criteria</label>
-        <span class="label-hint">Narrative + AC1, AC2 numbered requirements</span>
-      </div>
-      <textarea id="story-input" rows="3" placeholder="As a shopper, I can log in, add items to my cart, and check out successfully.&#10;AC1: Valid login takes me to the product catalog.&#10;AC2: The cart total matches the sum of added items.&#10;AC3: Invalid email during checkout displays a validation error.&#10;AC4: Successful checkout displays order confirmation."></textarea>
-    </div>
-
-    <!-- Collapsible Authentication Settings -->
-    <details class="apple-disclosure" id="auth-disclosure" open>
-      <summary>
-        <span class="disclosure-title">
-          <span>🔐 Authentication &amp; Test Credentials</span>
-          <span class="optional-tag">Optional</span>
-        </span>
-        <span class="disclosure-arrow" aria-hidden="true"></span>
-      </summary>
-      <div class="disclosure-body">
-        <div class="auth-notice">
-          <span>⚠️</span>
-          <span>Use test accounts only. Passwords are kept in-memory and scrubbed from all logs.</span>
-        </div>
-        <div class="form-row" style="margin-top:12px;">
-          <div class="form-group flex-1">
-            <label>Login URL</label>
-            <input type="url" id="auth-login-url" placeholder="Leave blank to use target URL">
-          </div>
-          <div class="form-group flex-1">
-            <label>Test Username</label>
-            <input type="text" id="auth-username" value="demo@test.com" autocomplete="off">
-          </div>
-          <div class="form-group flex-1">
-            <label>Test Password</label>
-            <input type="password" id="auth-password" value="pass123" autocomplete="new-password">
-          </div>
-        </div>
-        <div class="form-row" style="margin-top:10px;">
-          <div class="form-group flex-2">
-            <label>Success Indicator Hint</label>
-            <input type="text" id="auth-hint" placeholder="Text or URL fragment visible upon login (e.g. 'Catalog')">
-          </div>
-          <div class="form-group flex-1 checkbox-cell">
-            <label class="apple-checkbox">
-              <input type="checkbox" id="auth-prelogin">
-              <span class="cb-label">Start from an authenticated state (skips login testing)</span>
-            </label>
-          </div>
-        </div>
-      </div>
-    </details>
-    </div>
-  </section>
-
-  <!-- ── Stage 2: Interactive Test Plan Review & Edit Card ── -->
-  <section class="apple-card plan-review-modal" id="plan-review-card" style="display:none;">
-    <div class="review-header">
-      <div>
-        <div class="review-badge">Step 1 of 2: Review Plan</div>
-        <h2 class="card-title" style="margin-top:4px;">Customize &amp; Confirm Test Plan</h2>
-        <p class="card-subtitle">Review the AI-generated verification steps below. You can edit instructions, modify expected outcomes, add custom steps, or delete steps before executing.</p>
-      </div>
-      <div class="review-top-actions">
-        <button class="apple-btn apple-btn-secondary apple-btn-sm" onclick="requestPlanDraft()">
-          ↻ Re-generate Plan
-        </button>
-        <button class="apple-btn apple-btn-ghost apple-btn-sm" onclick="cancelPlanReview()">
-          ✕ Dismiss
-        </button>
-      </div>
-    </div>
-
-    <!-- Criteria Tags Summary -->
-    <div class="review-criteria-box">
-      <span class="box-label">Target Acceptance Criteria:</span>
-      <div class="criteria-pills-row" id="review-criteria-pills"></div>
-    </div>
-
-    <!-- Editable Steps List -->
-    <div class="editable-steps-container">
-      <div class="steps-list-header">
-        <span class="box-label">Execution Steps:</span>
-        <button class="apple-btn apple-btn-secondary apple-btn-xs" onclick="addNewCustomStep()">
-          + Add Custom Step
-        </button>
-      </div>
-      <div class="editable-steps-list" id="editable-steps-list"></div>
-    </div>
-
-    <!-- Review Footer CTA -->
-    <div class="review-footer">
-      <button class="apple-btn apple-btn-ghost" onclick="cancelPlanReview()">Cancel</button>
-      <button class="apple-btn apple-btn-primary apple-btn-lg" onclick="executeConfirmedPlan()">
-        <span>✓ Confirm &amp; Execute Tests</span>
-      </button>
-    </div>
-  </section>
-
-  <!-- ── Stage 3: Split Layout (Live Browser + Step Checklist) ── -->
-  <main class="main-split-view" id="main-split-view">
-
-    <!-- Left: macOS Simulated Browser Window -->
-    <section class="browser-section" id="browser-section">
-      <div class="workspace-panel-heading">
-        <div>
-          <span class="panel-kicker">Evidence workspace</span>
-          <h2>Live preview</h2>
-        </div>
-        <span class="panel-help">Browser actions appear here in real time</span>
-      </div>
-      <div class="macos-browser-window">
-        <!-- Browser Chrome Header -->
-        <div class="macos-titlebar">
-          <div class="traffic-lights">
-            <span class="tl-dot tl-red"></span>
-            <span class="tl-dot tl-yellow"></span>
-            <span class="tl-dot tl-green"></span>
-          </div>
-
-          <div class="browser-nav">
-            <button class="b-btn" disabled>‹</button>
-            <button class="b-btn" disabled>›</button>
-            <button class="b-btn" title="Refresh frame" onclick="triggerFrameRefresh()">↻</button>
-          </div>
-
-          <div class="macos-omnibar">
-            <span class="ssl-icon" id="omnibar-lock">🔒</span>
-            <span class="omnibar-text" id="omnibar-url">http://localhost:5001</span>
-            <span class="omnibar-title" id="omnibar-title">Standby</span>
-          </div>
-
-          <div class="browser-meta">
-            <div class="live-pill" id="live-indicator">
-              <span class="live-dot"></span>
-              <span id="live-text">STANDBY</span>
+      <!-- Authentication Accordion -->
+      <div class="sidebar-section">
+        <details class="disclosure" id="auth-disclosure">
+          <summary>
+            <span>Authentication</span>
+            <span class="disclosure-meta">Optional</span>
+          </summary>
+          <div class="disclosure-body">
+            <div class="field-group">
+              <label>Login URL</label>
+              <input type="url" id="auth-login-url" placeholder="Same as Target URL">
             </div>
-            <button class="macos-tool-btn" id="fit-btn" onclick="toggleFitMode()" title="Toggle scaling">⤢ Fit</button>
-            <button class="macos-tool-btn" id="theater-btn" onclick="toggleTheaterMode()" title="Maximize view">⛶ Maximize</button>
-          </div>
-        </div>
-
-        <!-- Viewport Display Container -->
-        <div class="browser-viewport" id="browser-viewport">
-          <div class="viewport-canvas" id="viewport-canvas">
-            <img id="live-frame" src="/static/placeholder.svg" alt="Live browser view">
-
-            <!-- Planning overlay -->
-            <div class="planning-overlay" id="planning-overlay" style="display:none;">
-              <div class="apple-spinner-card">
-                <div class="apple-spinner"></div>
-                <div class="spinner-title">AI Agent Reasoning</div>
-                <div class="spinner-desc" id="planning-subtext">Navigating browser and preparing assertions...</div>
+            <div class="two-col">
+              <div class="field-group">
+                <label>Username</label>
+                <input type="text" id="auth-username" value="demo@test.com" autocomplete="off">
+              </div>
+              <div class="field-group">
+                <label>Password</label>
+                <input type="password" id="auth-password" value="pass123" autocomplete="new-password">
               </div>
             </div>
-
-            <!-- Action Banner Overlay -->
-            <div class="action-toast" id="action-toast" style="display:none;">
-              <span class="action-lightning">⚡</span>
-              <span id="action-label">INITIALIZING</span>
+            <div class="field-group">
+              <label>Success Hint</label>
+              <input type="text" id="auth-hint" placeholder="e.g. 'Catalog'">
             </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="auth-prelogin">
+              <span>Start pre-authenticated</span>
+            </label>
+          </div>
+        </details>
+      </div>
 
-            <!-- Bounding Box High-Precision SVG -->
-            <svg id="bbox-svg" class="bbox-svg" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <filter id="apple-glow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#0071e3" flood-opacity="0.8"/>
-                </filter>
-              </defs>
-              <g id="bbox-group" style="display:none;">
-                <rect id="bbox-rect-bg" fill="rgba(0, 113, 227, 0.15)" rx="4"/>
-                <rect id="bbox-rect" fill="none" stroke="#0071e3" stroke-width="2.5" rx="4" filter="url(#apple-glow)"/>
-                <g id="bbox-label-group">
-                  <rect id="bbox-label-bg" fill="#0071e3" rx="4" height="20"/>
-                  <text id="bbox-label-text" fill="#ffffff" font-size="11" font-weight="600" font-family="-apple-system, sans-serif" y="14" x="6">CLICK</text>
-                </g>
+    </div>
+
+    <!-- Sticky Sidebar Footer: Primary Run CTA + Model/API Quick Trigger -->
+    <div class="sidebar-footer">
+      <div id="direct-action-group" class="footer-actions">
+        <button id="direct-exec-btn" class="btn btn-magma btn-block" onclick="startDirectInstructionRun()">
+          <span>Run Instruction</span>
+        </button>
+        <button id="direct-stop-btn" class="btn btn-danger btn-block" onclick="stopRun()" style="display:none;">
+          <span>Stop Session</span>
+        </button>
+      </div>
+
+      <div id="story-action-group" class="footer-actions" style="display:none;">
+        <div class="footer-btn-pair">
+          <button id="plan-btn" class="btn btn-magma flex-1" onclick="requestPlanDraft()">
+            <span>Draft Plan</span>
+          </button>
+          <button id="direct-run-btn" class="btn btn-secondary" onclick="startDirectRun()" title="Skip plan review and run immediately">
+            <span>Run</span>
+          </button>
+        </div>
+        <button id="stop-btn" class="btn btn-danger btn-block" onclick="stopRun()" style="display:none;">
+          <span>Stop Run</span>
+        </button>
+      </div>
+
+      <div id="interactive-action-group" class="footer-actions" style="display:none;">
+        <button id="interactive-launch-btn" class="btn btn-magma btn-block" onclick="startInteractiveStandby()">
+          <span>Launch Live Browser</span>
+        </button>
+      </div>
+
+      <button type="button" class="sidebar-model-row" onclick="openApiSettings()">
+        <span class="mono-ref" id="inline-model-ref">model: loading…</span>
+        <span class="api-edit-link">API Key &amp; Model &rarr;</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ══ CENTER STAGE: Live Interactive Browser ══ -->
+  <main class="studio-stage" id="browser-section">
+    <div class="browser-frame">
+      <!-- Crisp 40px Browser Chrome -->
+      <div class="browser-chrome">
+        <div class="chrome-nav">
+          <button class="chrome-icon-btn" disabled title="Back">‹</button>
+          <button class="chrome-icon-btn" disabled title="Forward">›</button>
+          <button class="chrome-icon-btn" onclick="triggerFrameRefresh()" title="Refresh frame">↻</button>
+        </div>
+
+        <div class="chrome-omnibar">
+          <span class="ssl-dot" id="omnibar-lock">●</span>
+          <span class="omnibar-url" id="omnibar-url">http://localhost:5001</span>
+          <span class="omnibar-title" id="omnibar-title">Standby</span>
+        </div>
+
+        <div class="chrome-tools">
+          <div class="live-badge" id="live-indicator">
+            <span class="live-dot"></span>
+            <span id="live-text">STANDBY</span>
+          </div>
+          <button class="chrome-btn" id="fit-btn" onclick="toggleFitMode()">Fit</button>
+          <button class="chrome-btn" id="theater-btn" onclick="toggleTheaterMode()">Maximize</button>
+        </div>
+      </div>
+
+      <!-- Interactive Canvas -->
+      <div class="browser-viewport" id="browser-viewport">
+        <div class="viewport-canvas" id="viewport-canvas">
+          <img id="live-frame" src="/static/placeholder.svg" alt="Live browser view">
+          <div id="click-ripple-container" class="click-ripple-container"></div>
+
+          <div class="planning-overlay" id="planning-overlay" style="display:none;">
+            <div class="spinner-card">
+              <div class="spinner-ring"></div>
+              <div class="spinner-title">Agent Running</div>
+              <div class="spinner-desc" id="planning-subtext">Preparing browser session…</div>
+            </div>
+          </div>
+
+          <div class="action-toast" id="action-toast" style="display:none;">
+            <span class="toast-dot"></span>
+            <span id="action-label">INITIALIZING</span>
+          </div>
+
+          <svg id="bbox-svg" class="bbox-svg" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <filter id="magma-glow" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#FF5722" flood-opacity="0.8"/>
+              </filter>
+            </defs>
+            <g id="bbox-group" style="display:none;">
+              <rect id="bbox-rect-bg" fill="rgba(255, 87, 34, 0.14)" rx="4"/>
+              <rect id="bbox-rect" fill="none" stroke="#FF5722" stroke-width="2" rx="4" filter="url(#magma-glow)"/>
+              <g id="bbox-label-group">
+                <rect id="bbox-label-bg" fill="#FF5722" rx="4" height="20"/>
+                <text id="bbox-label-text" fill="#ffffff" font-size="11" font-weight="600" font-family="JetBrains Mono, monospace" y="14" x="6">CLICK</text>
               </g>
-            </svg>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Right: Step Progress & Visual Evidence Checklist -->
-    <aside class="checklist-section" id="checklist-section">
-      <div class="checklist-header">
-        <div class="checklist-title-row">
-          <div>
-            <span class="panel-kicker">Verification</span>
-            <h3 class="section-title">Test execution</h3>
-          </div>
-          <span class="status-counter-badge" id="plan-status">Ready</span>
-        </div>
-
-        <div class="progress-wrapper">
-          <div class="progress-meta">
-            <span id="progress-text">0 of 0 steps completed</span>
-            <span id="progress-percent">0%</span>
-          </div>
-          <div class="apple-progress-bar">
-            <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
-          </div>
+            </g>
+          </svg>
         </div>
       </div>
 
-      <!-- Acceptance Criteria List -->
-      <div class="section-block">
-        <span class="block-label">Acceptance Criteria</span>
-        <div class="criteria-list" id="criteria-list">
-          <div class="empty-hint">Draft a test plan to see criteria checklist.</div>
+      <!-- Sleek 1-Line Live Command Bar -->
+      <div class="live-command-bar" id="live-command-bar">
+        <div class="mini-seg">
+          <button type="button" class="cmd-mode-btn active" id="cmd-mode-task" onclick="setLiveCommandMode('task')">Task</button>
+          <button type="button" class="cmd-mode-btn" id="cmd-mode-test" onclick="setLiveCommandMode('test')">Test</button>
         </div>
-      </div>
 
-      <!-- Execution Steps List with Visual Evidence for EVERY Case -->
-      <div class="section-block" style="flex:1;">
-        <span class="block-label">Steps &amp; Visual Evidence</span>
-        <div class="steps-scroll" id="steps-list">
-          <div class="empty-steps-state">
-            <div class="empty-icon">📋</div>
-            <div class="empty-title">Ready to validate</div>
-            <div class="empty-sub">Draft a test plan above, review it, then run validation to view real-time screenshot evidence.</div>
-          </div>
+        <div class="cmd-input-wrap">
+          <span class="cmd-prompt">&gt;</span>
+          <input type="text" id="live-instruction-input" placeholder="Send live instruction to browser (click/scroll directly above, or prompt AI here)…" onkeydown="handleLiveInstructionKey(event)">
         </div>
-      </div>
 
-      <!-- Sign-Off Report CTA Card -->
-      <div class="report-cta-card" id="report-section" style="display:none;">
-        <div class="cta-header">
-          <div class="cta-icon">📄</div>
-          <div>
-            <div class="cta-title">UAT Sign-Off Ready</div>
-            <div class="cta-sub" id="report-status-text">Full traceability report generated</div>
-          </div>
-        </div>
-        <a id="report-link" href="#" target="_blank" class="apple-btn apple-btn-primary apple-btn-block">
-          Open Executive Sign-Off Report
-        </a>
-        <div class="report-downloads" aria-label="Download sign-off report">
-          <a id="report-pdf-link" href="#" class="apple-btn apple-btn-secondary apple-btn-sm" download>
-            Download PDF
-          </a>
-          <a id="report-html-link" href="#" class="apple-btn apple-btn-ghost apple-btn-sm" download>
-            Download HTML
-          </a>
-        </div>
+        <button class="btn btn-magma btn-sm" id="live-exec-btn" onclick="executeLiveInstructionBtn()">
+          <span>Run</span>
+        </button>
       </div>
-    </aside>
+    </div>
   </main>
 
-  <!-- ── Bottom Drawer: Agent Activity ── -->
-  <footer class="bottom-drawer" id="bottom-drawer">
-    <div class="drawer-bar">
-      <div class="drawer-tabs">
-        <button class="drawer-tab active" id="tab-btn-log" aria-label="Agent activity">
-          <span class="activity-pulse"></span>
-          <span>Agent activity</span>
-          <span class="count-badge" id="log-count-badge">0</span>
-        </button>
-        <span class="drawer-description">A clear audit trail of the agent's decisions and results.</span>
+  <!-- ══ RIGHT RAIL: Tabbed Execution & Logs Inspector ══ -->
+  <aside class="studio-inspector" id="checklist-section">
+    <div class="inspector-tabs">
+      <button type="button" class="inspector-tab active" id="insp-tab-steps" onclick="setInspectorTab('steps')">
+        <span>Execution</span>
+        <span class="tab-count" id="plan-status">0</span>
+      </button>
+      <button type="button" class="inspector-tab" id="insp-tab-logs" onclick="setInspectorTab('logs')">
+        <span>Logs</span>
+        <span class="tab-count" id="log-count-badge">0</span>
+      </button>
+    </div>
+
+    <!-- Tab 1: Steps, Criteria & Report -->
+    <div class="inspector-pane" id="insp-pane-steps">
+      <div class="progress-block">
+        <div class="progress-meta">
+          <span id="progress-text">0 of 0 steps</span>
+          <span id="progress-percent">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+        </div>
       </div>
 
-      <div class="drawer-controls">
-        <label class="drawer-cb">
+      <div class="criteria-section">
+        <div class="sub-label">Acceptance Criteria</div>
+        <div class="criteria-list" id="criteria-list">
+          <div class="empty-hint">No active criteria yet.</div>
+        </div>
+      </div>
+
+      <div class="steps-section">
+        <div class="sub-label">Step Trace &amp; Evidence</div>
+        <div class="steps-scroll" id="steps-list">
+          <div class="empty-steps-state">
+            <div class="empty-title">Ready to run</div>
+            <div class="empty-sub">Actions, assertions, and before/after screenshots appear here as the agent runs.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="report-cta-card" id="report-section" style="display:none;">
+        <div class="cta-row">
+          <div>
+            <div class="cta-title">Sign-Off Report Ready</div>
+            <div class="cta-sub" id="report-status-text">Report generated</div>
+          </div>
+          <a id="report-link" href="#" target="_blank" class="btn btn-magma btn-xs">Open</a>
+        </div>
+        <div class="report-downloads">
+          <a id="report-pdf-link" href="#" class="btn btn-secondary btn-xs" download>PDF</a>
+          <a id="report-html-link" href="#" class="btn btn-secondary btn-xs" download>HTML</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Agent Logs -->
+    <div class="inspector-pane" id="insp-pane-logs" style="display:none;">
+      <div class="logs-toolbar">
+        <label class="checkbox-row">
           <input type="checkbox" id="autoscroll-cb" checked>
           <span>Auto-scroll</span>
         </label>
-        <button class="apple-btn apple-btn-ghost apple-btn-xs" onclick="copyLogs()">Copy</button>
-        <button class="apple-btn apple-btn-ghost apple-btn-xs" onclick="clearLogs()">Clear</button>
-        <button class="apple-btn apple-btn-ghost apple-btn-xs" onclick="toggleDrawer()" id="drawer-toggle-btn">▲</button>
+        <div class="logs-actions">
+          <button class="btn btn-ghost btn-xs" onclick="copyLogs()">Copy</button>
+          <button class="btn btn-ghost btn-xs" onclick="clearLogs()">Clear</button>
+        </div>
       </div>
-    </div>
-
-    <!-- Terminal Logs -->
-    <div class="drawer-content" id="tab-log">
-      <div class="terminal-stream" id="agent-log">
-        <div class="log-row info">
-          <span class="log-time">--:--:--</span>
-          <span class="log-tag tag-info">READY</span>
-          <span class="log-body">GremlinAI initialized. Enter your target URL and story to draft your test plan.</span>
+      <div class="logs-scroll">
+        <div class="terminal-stream" id="agent-log">
+          <div class="log-row info">
+            <span class="log-time">--:--:--</span>
+            <span class="log-tag tag-info">READY</span>
+            <span class="log-body">Workspace initialized.</span>
+          </div>
         </div>
       </div>
     </div>
-
-  </footer>
+  </aside>
 
 </div>
 
-<!-- ── High-Resolution Screenshot Lightbox Modal ── -->
+<!-- ── Plan Review Modal (Appears cleanly as Modal Overlay on Draft Plan) ── -->
+<div class="modal-overlay" id="plan-review-card" onclick="if(event.target===this)cancelPlanReview()">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-header">
+      <div>
+        <span class="panel-kicker">Plan Review</span>
+        <h2 class="modal-title">Customize Test Plan</h2>
+      </div>
+      <div class="review-top-actions">
+        <button class="btn btn-secondary btn-xs" onclick="requestPlanDraft()">Regenerate</button>
+        <button type="button" class="modal-close" onclick="cancelPlanReview()" aria-label="Close">&times;</button>
+      </div>
+    </div>
+
+    <div class="modal-body">
+      <div class="review-criteria-box">
+        <span class="box-label">Acceptance Criteria</span>
+        <div class="criteria-pills-row" id="review-criteria-pills"></div>
+      </div>
+
+      <div class="editable-steps-container" style="margin-top:14px;">
+        <div class="steps-list-header">
+          <span class="box-label">Execution Steps</span>
+          <button class="btn btn-secondary btn-xs" onclick="addNewCustomStep()">+ Add Step</button>
+        </div>
+        <div class="editable-steps-list" id="editable-steps-list"></div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cancelPlanReview()">Cancel</button>
+      <button class="btn btn-magma" onclick="executeConfirmedPlan()">Confirm &amp; Execute</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Model & API Settings Modal ── -->
+<div class="modal-overlay" id="api-settings-modal" onclick="if(event.target===this)closeApiSettings()">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <div>
+        <span class="panel-kicker">LLM Configuration</span>
+        <h2 class="modal-title">Model &amp; API Settings</h2>
+      </div>
+      <button type="button" class="modal-close" onclick="closeApiSettings()" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="field-group">
+        <label>Provider</label>
+        <div class="provider-tabs" id="settings-provider-tabs">
+          <button type="button" class="provider-tab" data-provider="meta" onclick="selectSettingsProvider('meta')">Meta (Muse)</button>
+          <button type="button" class="provider-tab" data-provider="gemini" onclick="selectSettingsProvider('gemini')">Gemini</button>
+          <button type="button" class="provider-tab" data-provider="openai" onclick="selectSettingsProvider('openai')">OpenAI / Custom</button>
+          <button type="button" class="provider-tab" data-provider="mock" onclick="selectSettingsProvider('mock')">Mock</button>
+        </div>
+      </div>
+
+      <div id="settings-key-section" style="margin-top:14px;">
+        <div class="field-group">
+          <div class="field-header">
+            <label for="settings-api-key">API Key</label>
+            <span class="key-status-pill" id="settings-key-status">Checking…</span>
+          </div>
+          <div class="input-with-toggle">
+            <input type="password" id="settings-api-key" placeholder="Enter API key" autocomplete="off">
+            <button type="button" class="btn btn-ghost btn-xs toggle-vis-btn" onclick="toggleApiKeyVisibility()">Show</button>
+          </div>
+        </div>
+
+        <div class="field-group" style="margin-top:12px;">
+          <label for="settings-api-base">API Base URL</label>
+          <input type="url" id="settings-api-base" placeholder="https://api.meta.ai/v1">
+        </div>
+
+        <div class="two-col" style="margin-top:12px;">
+          <div class="field-group">
+            <label for="settings-model-fast">Fast Model</label>
+            <input type="text" id="settings-model-fast" placeholder="e.g. muse-spark-1.3">
+          </div>
+          <div class="field-group">
+            <label for="settings-model-vision">Vision Model</label>
+            <input type="text" id="settings-model-vision" placeholder="e.g. muse-spark-1.3">
+          </div>
+        </div>
+
+        <div class="model-presets-row" id="settings-model-chips"></div>
+      </div>
+
+      <div class="two-col" style="margin-top:14px;">
+        <div class="field-group" id="settings-effort-wrap">
+          <label for="settings-effort-fast">Reasoning Effort</label>
+          <select id="settings-effort-fast">
+            <option value="minimal">minimal (fastest)</option>
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="settings-budget">Max Cost / Run (USD)</label>
+          <input type="number" id="settings-budget" step="0.25" min="0.1" value="2.00">
+        </div>
+      </div>
+
+      <label class="checkbox-row" style="margin-top:14px;">
+        <input type="checkbox" id="settings-persist-env" checked>
+        <span>Save to local <code>.env</code> file</span>
+      </label>
+
+      <div class="settings-feedback" id="settings-feedback" style="display:none;"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="closeApiSettings()">Cancel</button>
+      <button type="button" class="btn btn-magma" id="save-settings-btn" onclick="saveApiSettings()">Save &amp; Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Screenshot Lightbox Modal ── -->
 <div class="lightbox-overlay" id="lightbox-modal" onclick="closeLightbox(event)">
   <div class="lightbox-dialog">
     <div class="lightbox-top">
@@ -425,10 +519,7 @@
   </div>
 </div>
 
-<script src="/static/app.js"></script>
-<script src="/static/polish.js"></script>
-
-<!-- ── Verdict overlay ── -->
+<!-- ── Verdict Overlay ── -->
 <div class="verdict-overlay" id="verdict-overlay" onclick="if(event.target===this)closeVerdict()">
   <div class="verdict-card">
     <div class="ring" id="verdict-ring" data-label="0%"></div>
@@ -439,12 +530,15 @@
       <div class="vstat"><b id="vs-bugs">0</b><span>Bugs found</span></div>
     </div>
     <div class="verdict-actions">
-      <a id="verdict-report" class="apple-btn apple-btn-primary" target="_blank" href="#">View report</a>
-      <a id="verdict-dl-pdf" class="apple-btn apple-btn-secondary" href="#">Download PDF</a>
-      <a id="verdict-dl-html" class="apple-btn apple-btn-secondary" href="#">Download HTML</a>
-      <button type="button" class="apple-btn apple-btn-secondary" onclick="closeVerdict()">Close</button>
+      <a id="verdict-report" class="btn btn-magma" target="_blank" href="#">View Report</a>
+      <a id="verdict-dl-pdf" class="btn btn-secondary" href="#">PDF</a>
+      <a id="verdict-dl-html" class="btn btn-secondary" href="#">HTML</a>
+      <button type="button" class="btn btn-ghost" onclick="closeVerdict()">Close</button>
     </div>
   </div>
 </div>
+
+<script src="/static/app.js"></script>
+<script src="/static/polish.js"></script>
 </body>
 </html>

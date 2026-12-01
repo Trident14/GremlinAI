@@ -24,6 +24,228 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Active browser sessions for live interactivity (run_id -> session dict)
+_active_sessions: dict[str, dict[str, Any]] = {}
+
+
+def get_active_session(run_id: str) -> dict[str, Any] | None:
+    return _active_sessions.get(run_id)
+
+
+async def execute_live_interaction(run_id: str, action: str, **kwargs) -> dict:
+    session = _active_sessions.get(run_id)
+    if not session:
+        return {"ok": False, "error": "No active session found for this run"}
+    browser: BrowserSession = session["browser"]
+    bus: EventBus = session["bus"]
+
+    try:
+        if action == "click":
+            x = float(kwargs.get("x", 0))
+            y = float(kwargs.get("y", 0))
+            await browser.mouse_click(x, y)
+        elif action == "scroll":
+            dx = float(kwargs.get("delta_x", 0))
+            dy = float(kwargs.get("delta_y", 0))
+            await browser.mouse_wheel(dx, dy)
+        elif action == "type":
+            text = str(kwargs.get("text", ""))
+            await browser.keyboard_type(text)
+        elif action == "press":
+            key = str(kwargs.get("key", "Enter"))
+            await browser.keyboard_press(key)
+        elif action == "goto":
+            url = str(kwargs.get("url", ""))
+            if url:
+                await browser.goto(url)
+
+        await browser.emit_frame(run_id, bus)
+        curr_url = await browser.current_url()
+        return {"ok": True, "url": curr_url}
+    except Exception as exc:
+        logger.exception("execute_live_interaction error: %s", exc)
+        return {"ok": False, "error": str(exc)}
+
+
+async def execute_live_instruction(
+    run_id: str,
+    instruction: str,
+    expected: str | None = None,
+    mode: str = "task",
+) -> dict:
+    session = _active_sessions.get(run_id)
+    if not session:
+        return {"ok": False, "error": "No active session found for this run"}
+
+    async with session["lock"]:
+        browser: BrowserSession = session["browser"]
+        router: LLMRouter = session["router"]
+        bus: EventBus = session["bus"]
+        settings: Settings = session["settings"]
+        db = session["db"]
+        run_dir: Path = session["run_dir"]
+
+        session["task_counter"] += 1
+        t_id = f"L{session['task_counter']}"
+        expected_text = expected or (
+            "The requested task is performed on the page"
+            if mode == "task"
+            else "The expected outcome is observed on the page"
+        )
+
+        step = TestStep(id=t_id, instruction=instruction, expected=expected_text)
+        await bus.publish_simple(run_id, EventType.STEP_STARTED, step.model_dump())
+
+        from gremlinai.agent.grounding import ground
+        from gremlinai.agent.decider import decide
+        from gremlinai.agent.verifier import verify
+        from gremlinai.reporting.bugs import build_bug_report
+
+        history: list[Action] = []
+        consecutive_same_action = 0
+        last_action_sig = None
+
+        for attempt in range(settings.max_actions_per_step):
+            if session["cancel_event"].is_set():
+                break
+
+            page = browser._page
+            elements, visible_text = await ground(page)
+
+            screenshot_bytes = None
+            if (
+                len(history) >= 2
+                and history[-1].type == history[-2].type
+                and history[-1].element_idx == history[-2].element_idx
+            ):
+                try:
+                    screenshot_bytes = await browser.screenshot_bytes()
+                except Exception:
+                    pass
+
+            action = await decide(
+                step,
+                elements,
+                visible_text,
+                history,
+                await browser.current_url(),
+                router,
+                screenshot_bytes=screenshot_bytes,
+            )
+
+            if action.type == "done":
+                await bus.publish_simple(
+                    run_id,
+                    EventType.ACTION_EXECUTED,
+                    {
+                        "step_id": t_id,
+                        "action": action.model_dump(),
+                        "bbox": None,
+                        "url": await browser.current_url(),
+                    },
+                )
+                break
+            if action.type == "cannot_proceed":
+                break
+
+            action_sig = (action.type, action.element_idx, action.text)
+            if action_sig == last_action_sig:
+                consecutive_same_action += 1
+                if consecutive_same_action >= 3:
+                    break
+            else:
+                consecutive_same_action = 1
+                last_action_sig = action_sig
+
+            try:
+                await _execute_action(browser, action, elements)
+            except Exception as exc:
+                action.reasoning = f"{action.reasoning} [FAILED: {str(exc)[:120]}]"
+
+            await browser.emit_frame(run_id, bus)
+            history.append(action)
+
+            bbox = _bbox_for_action(action, elements)
+            await bus.publish_simple(
+                run_id,
+                EventType.ACTION_EXECUTED,
+                {
+                    "step_id": t_id,
+                    "action": action.model_dump(),
+                    "bbox": bbox,
+                    "url": await browser.current_url(),
+                },
+            )
+            await asyncio.sleep(0.3)
+
+        verdict_data = {"status": "completed", "evidence": "Task completed successfully"}
+        if mode == "test":
+            page = browser._page
+            elements_after, visible_text_after = await ground(page)
+            curr_url = await browser.current_url()
+            verdict, _ = await verify(
+                step, browser, elements_after, visible_text_after, router
+            )
+            verdict_data = verdict.model_dump()
+            await bus.publish_simple(
+                run_id,
+                EventType.VERDICT,
+                {
+                    "step_id": t_id,
+                    "verdict": verdict.model_dump(),
+                },
+            )
+            if verdict.status == "fail":
+                shot_annotated = f"LIVE_BUG_{t_id}.jpg"
+                try:
+                    await browser.screenshot(shot_annotated)
+                except Exception:
+                    shot_annotated = ""
+                bug = await build_bug_report(
+                    run_id=run_id,
+                    step=step,
+                    result=StepResult(
+                        step_id=t_id,
+                        actions=history,
+                        verdict=verdict,
+                        console_errors=list(browser.console_errors),
+                        failed_requests=list(browser.failed_requests),
+                    ),
+                    elements=elements_after,
+                    router=router,
+                    run_dir=run_dir,
+                )
+                await db.save_bug_report(bug)
+                await bus.publish_simple(run_id, EventType.BUG_LOGGED, bug.model_dump())
+        else:
+            await bus.publish_simple(
+                run_id,
+                EventType.TASK_FINISHED,
+                {
+                    "step_id": t_id,
+                    "instruction": instruction,
+                    "status": "completed",
+                    "actions": [a.model_dump() for a in history],
+                },
+            )
+
+        await bus.publish_simple(
+            run_id,
+            EventType.STEP_FINISHED,
+            {
+                "step_id": t_id,
+                "verdict": verdict_data,
+                "actions": [a.model_dump() for a in history],
+            },
+        )
+
+        return {
+            "ok": True,
+            "step_id": t_id,
+            "verdict": verdict_data,
+            "actions_count": len(history),
+        }
+
 
 async def execute_run(
     run_id: str,
@@ -78,6 +300,21 @@ async def _run(
     await browser.start()
     browser.start_streaming(run_id, bus)
 
+    # Register active session for live interaction and direct execution
+    _active_sessions[run_id] = {
+        "run_id": run_id,
+        "browser": browser,
+        "router": router,
+        "run_dir": run_dir,
+        "body": body,
+        "db": db,
+        "bus": bus,
+        "cancel_event": cancel_event,
+        "settings": settings,
+        "lock": asyncio.Lock(),
+        "task_counter": 0,
+    }
+
     try:
         await db.update_run_status(run_id, "planning")
 
@@ -88,8 +325,36 @@ async def _run(
         except Exception as exc:
             logger.warning("Initial goto failed: %s", exc)
 
-        # ── Plan ──────────────────────────────────────────────────────────────
-        if body.plan and body.plan.steps:
+        # ── Interactive Standby Mode ──────────────────────────────────────────
+        if body.run_mode == "interactive":
+            await db.update_run_status(run_id, "interactive")
+            await bus.publish_simple(run_id, EventType.FRAME, {
+                "status": "interactive_ready",
+                "url": await browser.current_url(),
+            })
+            try:
+                await cancel_event.wait()
+            except (asyncio.CancelledError, asyncio.TimeoutError):
+                pass
+            return
+
+        # ── Plan Selection ───────────────────────────────────────────────────
+        from gremlinai.models import Criterion
+        if body.run_mode == "direct_task":
+            task_instr = body.instruction or body.story or "Perform requested UI task"
+            test_plan = TestPlan(
+                story="Direct UI Task",
+                criteria=[Criterion(id="AC1", text=task_instr)],
+                steps=[TestStep(id="T1", criterion_id="AC1", instruction=task_instr, expected=body.expected or "Task completed successfully")]
+            )
+        elif body.run_mode == "direct_test":
+            test_instr = body.instruction or body.story or "Direct UI Test"
+            test_plan = TestPlan(
+                story="Direct UI Test",
+                criteria=[Criterion(id="AC1", text=test_instr)],
+                steps=[TestStep(id="S1", criterion_id="AC1", instruction=test_instr, expected=body.expected or "The operation succeeds without error")]
+            )
+        elif body.plan and body.plan.steps:
             test_plan = body.plan
             logger.info("Using user-confirmed test plan with %d steps", len(test_plan.steps))
         else:
@@ -254,6 +519,12 @@ async def _run(
                         evidence=("Not an app defect - testing tool problem. " if systemic else "") + forced_fail,
                         confidence=1.0,
                     )
+                elif body.run_mode == "direct_task":
+                    verdict = Verdict(
+                        status="pass",
+                        evidence=f"Task '{step.instruction}' executed successfully with {len(history)} action(s).",
+                        confidence=1.0,
+                    )
                 else:
                     try:
                         verdict, retries = await verify(
@@ -384,7 +655,16 @@ async def _run(
             "metrics": final_metrics.model_dump(),
         })
 
+        # Keep browser session alive for interactive mode & live command input
+        if body.keep_alive and not cancel_event.is_set():
+            logger.info("Session %s staying alive for interactive mode", run_id)
+            try:
+                await asyncio.wait_for(cancel_event.wait(), timeout=1800)
+            except (asyncio.CancelledError, asyncio.TimeoutError):
+                pass
+
     finally:
+        _active_sessions.pop(run_id, None)
         # Clean up auth state unless KEEP_AUTH_STATE=true
         auth_state = run_dir / "auth_state.json"
         if auth_state.exists() and not settings.keep_auth_state:

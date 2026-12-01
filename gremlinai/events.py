@@ -18,6 +18,8 @@ class EventType(str, Enum):
     VERDICT         = "verdict"
     BUG_LOGGED      = "bug_logged"
     STEP_FINISHED   = "step_finished"
+    TASK_STARTED    = "task_started"
+    TASK_FINISHED   = "task_finished"
     METRICS         = "metrics"
     RUN_FINISHED    = "run_finished"
     RUN_ERROR       = "run_error"

@@ -63,18 +63,21 @@ function setUrl(url) {
 }
 
 function loadDemoStory() {
-  setUrl('http://localhost:5001');
+  const demoUrl = window.__demoUrl || (location.origin + '/demo/');
+  setUrl(demoUrl);
   document.getElementById('story-input').value =
-    "As a shopper, I can log in, add items to my cart, and check out successfully.\n" +
-    "AC1: Valid login takes me to the product catalog.\n" +
-    "AC2: The cart total equals the sum of added items.\n" +
-    "AC3: Invalid email during checkout displays a validation error.\n" +
-    "AC4: Successful checkout displays order confirmation.";
-  document.getElementById('auth-username').value = "demo@test.com";
-  document.getElementById('auth-password').value = "pass123";
+    "As a shopper, I can log in, add a Gremlin Mug to my cart, and check out.\n" +
+    "AC1: Valid login opens the product list.\n" +
+    "AC2: Adding the mug updates the cart badge to 1.\n" +
+    "AC3: Checkout requires a shipping address (empty address shows an error).\n" +
+    "AC4: A valid order shows an order confirmation.";
+  document.getElementById('direct-instruction-input').value =
+    "Log in, add the Gremlin Mug to cart, and verify the cart badge updates to 1";
+  document.getElementById('auth-username').value = "demo@gremlin.test";
+  document.getElementById('auth-password').value = "Passw0rd!";
+  document.getElementById('auth-login-url').value = demoUrl;
   document.getElementById('auth-prelogin').checked = false;
-  document.getElementById('auth-disclosure').open = true;
-  logEntry('info', 'Loaded demo e-commerce store preset (:5001)');
+  logEntry('info', `Loaded built-in demo store preset (${demoUrl})`);
 }
 
 function toggleConfigPanel(forceState) {
@@ -84,12 +87,20 @@ function toggleConfigPanel(forceState) {
   const button = document.getElementById('config-collapse-btn');
   if (button) {
     button.setAttribute('aria-expanded', String(!shouldCollapse));
-    button.setAttribute('aria-label', shouldCollapse ? 'Open test configuration' : 'Collapse test configuration');
-    button.setAttribute('title', shouldCollapse ? 'Open test configuration' : 'Collapse test configuration');
-    button.innerHTML = shouldCollapse
-      ? '<span class="collapse-icon">⌄</span>'
-      : '<span class="collapse-icon">⌃</span>';
+    button.setAttribute('title', shouldCollapse ? 'Show configuration sidebar' : 'Hide configuration sidebar');
   }
+}
+
+function setInspectorTab(tab) {
+  const isSteps = tab === 'steps';
+  const tabSteps = document.getElementById('insp-tab-steps');
+  const tabLogs = document.getElementById('insp-tab-logs');
+  const paneSteps = document.getElementById('insp-pane-steps');
+  const paneLogs = document.getElementById('insp-pane-logs');
+  if (tabSteps) tabSteps.classList.toggle('active', isSteps);
+  if (tabLogs) tabLogs.classList.toggle('active', !isSteps);
+  if (paneSteps) paneSteps.style.display = isSteps ? '' : 'none';
+  if (paneLogs) paneLogs.style.display = !isSteps ? '' : 'none';
 }
 
 function dismissAlert() {
@@ -143,7 +154,7 @@ async function requestPlanDraft() {
     setStatus('error', 'Plan Failed');
   } finally {
     planBtn.disabled = false;
-    planBtn.innerHTML = '<span>📋 Draft Test Plan</span>';
+    planBtn.innerHTML = '<span>Draft Plan</span>';
   }
 }
 
@@ -165,10 +176,8 @@ function renderPlanReviewModal(plan) {
     appendEditableStepRow(stepsContainer, s, idx);
   });
 
-  // Collapse config panel and show review modal
-  toggleConfigPanel(false);
-  planReviewCard.style.display = 'flex';
-  planReviewCard.scrollIntoView({ behavior: 'smooth' });
+  // Show review modal overlay
+  planReviewCard.classList.add('open');
 }
 
 function appendEditableStepRow(container, step, index) {
@@ -203,8 +212,7 @@ function addNewCustomStep() {
 }
 
 function cancelPlanReview() {
-  planReviewCard.style.display = 'none';
-  toggleConfigPanel(true);
+  planReviewCard.classList.remove('open');
 }
 
 function collectConfirmedPlan() {
@@ -237,25 +245,158 @@ function collectConfirmedPlan() {
   };
 }
 
+let workflowMode = 'direct';   // 'direct' | 'story' | 'interactive'
+let directSubMode = 'task';    // 'task' | 'test'
+let liveCommandMode = 'task';  // 'task' | 'test'
+
+function setWorkflowMode(mode) {
+  workflowMode = mode;
+  ['direct', 'story', 'interactive'].forEach(m => {
+    const tab = document.getElementById(`tab-${m}`);
+    const view = document.getElementById(`${m}-mode-view`);
+    const act = document.getElementById(`${m}-action-group`);
+    if (tab) tab.classList.toggle('active', m === mode);
+    if (view) view.style.display = m === mode ? '' : 'none';
+    if (act) act.style.display = m === mode ? '' : 'none';
+  });
+
+  const titles = {
+    direct: 'Run a direct UI task or test assertion without a formal test plan.',
+    story: 'Generate an editable multi-step UAT verification plan and sign-off report.',
+    interactive: 'Click and scroll directly on the live browser canvas, or issue ad-hoc AI prompts.'
+  };
+  const subEl = document.getElementById('config-card-subtitle');
+  if (subEl && titles[mode]) {
+    subEl.textContent = titles[mode];
+  }
+}
+
+function selectDirectSubMode(mode) {
+  directSubMode = mode;
+  document.getElementById('pill-mode-task').classList.toggle('active', mode === 'task');
+  document.getElementById('pill-mode-test').classList.toggle('active', mode === 'test');
+}
+
+function setDirectPrompt(text, mode) {
+  document.getElementById('direct-instruction-input').value = text;
+  selectDirectSubMode(mode);
+}
+
+function setLiveCommandMode(mode) {
+  liveCommandMode = mode;
+  document.getElementById('cmd-mode-task').classList.toggle('active', mode === 'task');
+  document.getElementById('cmd-mode-test').classList.toggle('active', mode === 'test');
+}
+
+function handleLiveInstructionKey(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    executeLiveInstructionBtn();
+  }
+}
+
+async function startDirectInstructionRun(customInstruction = null) {
+  const url = document.getElementById('url-input').value.trim();
+  const instruction = customInstruction || document.getElementById('direct-instruction-input').value.trim();
+  const expected = document.getElementById('direct-expected-input').value.trim();
+
+  if (!url || !instruction) {
+    alert('Please enter a target URL and instruction.');
+    return;
+  }
+
+  const runMode = directSubMode === 'task' ? 'direct_task' : 'direct_test';
+  await startRun(null, {
+    run_mode: runMode,
+    instruction,
+    expected: expected || null,
+  });
+}
+
+async function startInteractiveStandby() {
+  const url = document.getElementById('url-input').value.trim();
+  if (!url) {
+    alert('Please enter a target URL.');
+    return;
+  }
+  await startRun(null, {
+    run_mode: 'interactive',
+  });
+}
+
+async function executeLiveInstructionBtn() {
+  const input = document.getElementById('live-instruction-input');
+  const instruction = input.value.trim();
+  if (!instruction) return;
+
+  if (!currentRunId) {
+    // Auto-launch with this instruction
+    await startDirectInstructionRun(instruction);
+    input.value = '';
+    return;
+  }
+
+  const btn = document.getElementById('live-exec-btn');
+  btn.disabled = true;
+
+  showActionToast(liveCommandMode === 'task' ? 'TASK RUNNING' : 'TESTING', instruction);
+  logEntry('action', `⚡ [Live Command: ${liveCommandMode.toUpperCase()}] ${instruction}`);
+
+  try {
+    const res = await fetch(`/api/runs/${currentRunId}/instruct`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        instruction,
+        mode: liveCommandMode,
+      }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    input.value = '';
+  } catch (err) {
+    showAlert('Live Command Error', err.message);
+    logEntry('error', 'Live command failed: ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function quickLivePrompt(promptText) {
+  const input = document.getElementById('live-instruction-input');
+  input.value = promptText;
+  executeLiveInstructionBtn();
+}
+
 async function executeConfirmedPlan() {
   const confirmedPlan = collectConfirmedPlan();
   if (!confirmedPlan) return;
 
-  planReviewCard.style.display = 'none';
-  await startRun(confirmedPlan);
+  planReviewCard.classList.remove('open');
+  await startRun(confirmedPlan, { run_mode: 'story' });
 }
 
 async function startDirectRun() {
-  await startRun(null);
+  await startRun(null, { run_mode: 'story' });
 }
 
 // ── Test Execution Lifecycle ──────────────────────────────────────────────────
-async function startRun(preApprovedPlan) {
+async function startRun(preApprovedPlan, options = {}) {
   dismissAlert();
   const url = document.getElementById('url-input').value.trim();
   const story = document.getElementById('story-input').value.trim();
-  if (!url || !story) {
-    alert('Please enter a target URL and user story.');
+  const instruction = options.instruction || document.getElementById('direct-instruction-input')?.value.trim();
+  const runMode = options.run_mode || 'story';
+
+  if (!url) {
+    alert('Please enter a target URL.');
+    return;
+  }
+  if (runMode === 'story' && !story && !preApprovedPlan) {
+    alert('Please enter a user story & acceptance criteria.');
+    return;
+  }
+  if ((runMode === 'direct_task' || runMode === 'direct_test') && !instruction) {
+    alert('Please enter an instruction for the agent.');
     return;
   }
 
@@ -274,20 +415,32 @@ async function startRun(preApprovedPlan) {
   // Address bar & Status
   omnibarUrl.textContent = url;
   omnibarTitle.textContent = 'Navigating...';
-  setStatus('running', preApprovedPlan ? 'Running Approved Plan…' : 'Planning…');
+  const statusLabel = runMode === 'interactive'
+    ? 'Interactive Standby'
+    : (runMode === 'direct_task' ? 'Executing Task…' : (preApprovedPlan ? 'Running Approved Plan…' : 'Planning…'));
+  setStatus('running', statusLabel);
   
   document.getElementById('plan-btn').style.display = 'none';
   document.getElementById('direct-run-btn').style.display = 'none';
   document.getElementById('stop-btn').style.display = '';
 
+  const dirExec = document.getElementById('direct-exec-btn');
+  const dirStop = document.getElementById('direct-stop-btn');
+  if (dirExec) dirExec.style.display = 'none';
+  if (dirStop) dirStop.style.display = '';
+
   // Show Planning overlay
   planningOverlay.style.display = 'flex';
-  planningSubtext.textContent = preApprovedPlan
-    ? 'Starting browser session and loading target site...'
-    : 'Formulating test plan...';
+  planningSubtext.textContent = runMode === 'interactive'
+    ? 'Opening interactive browser...'
+    : (runMode === 'direct_task'
+        ? 'Preparing task execution...'
+        : (preApprovedPlan ? 'Starting browser session and loading target site...' : 'Formulating test plan...'));
 
-  // Collapse config panel to give full focus to live browser
-  toggleConfigPanel(false);
+  // Collapse sidebar only on narrow screens
+  if (window.innerWidth < 1080) {
+    toggleConfigPanel(false);
+  }
 
   // Update topbar summary
   summaryUrl.textContent = url;
@@ -295,7 +448,14 @@ async function startRun(preApprovedPlan) {
   topbarSummary.style.display = 'flex';
 
   const auth = buildAuthPayload();
-  const body = { url, story };
+  const body = {
+    url,
+    story: instruction || story || (runMode === 'interactive' ? 'Interactive Standby' : 'Direct UI Execution'),
+    run_mode: runMode,
+    instruction: instruction || null,
+    expected: options.expected || null,
+    keep_alive: true,
+  };
   if (auth) {
     body.auth = auth.config;
     body.password = auth.password;
@@ -323,7 +483,7 @@ async function startRun(preApprovedPlan) {
 
   const data = await res.json();
   currentRunId = data.run_id;
-  logEntry('info', `▶ Run started [${currentRunId}]. Streaming live view...`);
+  logEntry('info', `▶ Session started [${currentRunId}]. Streaming live view...`);
   connectWS(currentRunId);
 }
 
@@ -359,9 +519,20 @@ function resetRunButtons() {
   document.getElementById('plan-btn').style.display = '';
   document.getElementById('direct-run-btn').style.display = '';
   document.getElementById('stop-btn').style.display = 'none';
+
+  const dirExec = document.getElementById('direct-exec-btn');
+  const dirStop = document.getElementById('direct-stop-btn');
+  if (dirExec) dirExec.style.display = '';
+  if (dirStop) dirStop.style.display = 'none';
+
   planningOverlay.style.display = 'none';
-  liveIndicator.classList.remove('active');
-  liveText.textContent = 'STANDBY';
+  if (currentRunId) {
+    liveIndicator.classList.add('active');
+    liveText.textContent = 'INTERACTIVE LIVE';
+  } else {
+    liveIndicator.classList.remove('active');
+    liveText.textContent = 'STANDBY';
+  }
   topbarSummary.style.display = 'none';
 }
 
@@ -413,9 +584,82 @@ function handleEvent(event) {
     case 'verdict':         onVerdict(event.data); break;
     case 'bug_logged':      onBugLogged(event.data); break;
     case 'step_finished':   onStepFinished(event.data); break;
+    case 'task_finished':   onTaskFinished(event.data); break;
     case 'metrics':         onMetrics(event.data); break;
     case 'run_finished':    onRunFinished(event.data); break;
     case 'run_error':       onRunError(event.data); break;
+  }
+}
+
+function onTaskFinished(data) {
+  logEntry('action', `✅ Task Completed: ${data.instruction || ''}`);
+  showActionToast('TASK DONE', data.instruction || 'Task completed');
+}
+
+// ── Interactive Live Preview Mouse & Wheel Handlers ──────────────────────────
+function handleCanvasClick(e) {
+  if (!currentRunId) {
+    showAlert('Live Standby Needed', 'Launch an interactive session or run a test first to interact directly with the live browser.');
+    return;
+  }
+  const rect = getRenderedImageRect(frameImg);
+  const clickX = e.offsetX;
+  const clickY = e.offsetY;
+
+  // Check if click is inside the rendered image letterbox
+  if (
+    clickX < rect.left ||
+    clickX > rect.left + rect.width ||
+    clickY < rect.top ||
+    clickY > rect.top + rect.height
+  ) {
+    return;
+  }
+
+  // Map to 1280x800 page coordinate space
+  const pageX = Math.round((clickX - rect.left) / rect.scaleX);
+  const pageY = Math.round((clickY - rect.top) / rect.scaleY);
+
+  createClickRipple(clickX, clickY);
+  logEntry('action', `🖱️ Direct Click at (${pageX}, ${pageY})`);
+  sendInteraction({ action: 'click', x: pageX, y: pageY });
+}
+
+let lastScrollTs = 0;
+function handleCanvasWheel(e) {
+  if (!currentRunId) return;
+  e.preventDefault();
+  const now = Date.now();
+  if (now - lastScrollTs < 90) return;
+  lastScrollTs = now;
+  sendInteraction({ action: 'scroll', delta_y: e.deltaY });
+}
+
+function createClickRipple(x, y) {
+  const container = document.getElementById('click-ripple-container');
+  if (!container) return;
+  const ripple = document.createElement('div');
+  ripple.className = 'magma-click-ripple';
+  ripple.style.left = `${x}px`;
+  ripple.style.top = `${y}px`;
+  container.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 700);
+}
+
+async function sendInteraction(data) {
+  if (!currentRunId) return;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'interact', ...data }));
+  } else {
+    try {
+      await fetch(`/api/runs/${currentRunId}/interact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+    } catch (err) {
+      console.warn('sendInteraction error:', err);
+    }
   }
 }
 
@@ -425,7 +669,7 @@ function onPlanCreated(data) {
   const steps = data.steps || [];
   const criteria = data.criteria || [];
 
-  document.getElementById('plan-status').textContent = `${steps.length} Steps`;
+  document.getElementById('plan-status').textContent = `${steps.length}`;
   updateProgress(0, steps.length);
 
   // Criteria
@@ -468,12 +712,34 @@ function onPlanCreated(data) {
 
 function onStepStarted(data) {
   planningOverlay.style.display = 'none';
-  const card = stepCards[data.id];
-  if (card) {
-    card.className = 'step-card running';
-    const icon = card.querySelector('.step-status-icon');
-    if (icon) icon.innerHTML = '<span class="spinner"></span>';
+  let card = stepCards[data.id];
+  if (!card) {
+    const sList = document.getElementById('steps-list');
+    const empty = sList.querySelector('.empty-steps-state');
+    if (empty) empty.remove();
+    card = document.createElement('div');
+    card.className = 'step-card';
+    card.id = `step-${data.id}`;
+    card.innerHTML = `
+      <div class="step-head">
+        <div class="step-left">
+          <span class="step-num">${esc(data.id)}</span>
+          <span class="step-desc">${esc(data.instruction)}</span>
+        </div>
+        <span class="step-status-icon">⏳</span>
+      </div>
+      <div class="step-info-block">
+        <div><strong>Expected:</strong> ${esc(data.expected || 'Task completed')}</div>
+      </div>
+    `;
+    sList.appendChild(card);
+    stepCards[data.id] = card;
+    totalSteps = Object.keys(stepCards).length;
+    document.getElementById('plan-status').textContent = `${totalSteps}`;
   }
+  card.className = 'step-card running';
+  const icon = card.querySelector('.step-status-icon');
+  if (icon) icon.innerHTML = '<span class="spinner"></span>';
   setStatus('running', `Running ${data.id}…`);
   logEntry('info', `▶ [${data.id}] ${data.instruction}`);
 }
@@ -628,8 +894,8 @@ function onBugLogged(data) {
   }
 
   if (data.criterion_id && criteriaMap[data.criterion_id]) {
-    criteriaMap[data.criterion_id].style.borderColor = 'rgba(255, 59, 48, 0.4)';
-    criteriaMap[data.criterion_id].style.background = '#fff5f5';
+    criteriaMap[data.criterion_id].style.borderColor = 'rgba(239, 68, 68, 0.45)';
+    criteriaMap[data.criterion_id].style.background = 'rgba(239, 68, 68, 0.1)';
   }
 
   logEntry('bug', `🐛 Defect Recorded: ${data.title} (${data.severity})`);
@@ -639,9 +905,17 @@ function onBugLogged(data) {
 function onStepFinished(data) {
   const card = stepCards[data.step_id];
   if (card) {
-    const verdict = data.verdict || 'pass';
+    const rawVerdict = typeof data.verdict === 'object' && data.verdict !== null
+      ? (data.verdict.status === 'completed' ? 'pass' : data.verdict.status)
+      : (data.verdict || 'pass');
+    const verdict = rawVerdict === 'completed' ? 'pass' : rawVerdict;
     if (!card.classList.contains('fail')) {
       card.className = `step-card ${verdict}`;
+    }
+    const iconEl = card.querySelector('.step-status-icon');
+    if (iconEl && iconEl.querySelector('.spinner')) {
+      const icons = { pass: '✅', fail: '❌', blocked: '⚠️', unsure: '❓' };
+      iconEl.textContent = icons[verdict] || '✅';
     }
 
     // Embed Visual Evidence Thumbnails for EVERY step (Pass or Fail)
@@ -673,7 +947,13 @@ function onStepFinished(data) {
 }
 
 function onMetrics(data) {
-  document.getElementById('provider-name').textContent = `${data.provider} · ${data.fast_model}`;
+  if (data && data.fast_model) {
+    const prov = data.provider || 'llm';
+    const el = document.getElementById('provider-name');
+    if (el) el.textContent = `${prov} · ${data.fast_model}`;
+    const inlineRef = document.getElementById('inline-model-ref');
+    if (inlineRef) inlineRef.textContent = `model: ${prov}/${data.fast_model}`;
+  }
 }
 
 function onRunFinished(data) {
@@ -724,22 +1004,22 @@ function toggleFitMode() {
   if (currentFitMode === 'fit') {
     currentFitMode = 'fill';
     viewportCanvas.className = 'viewport-canvas mode-fill';
-    fitBtn.textContent = '↔ Fill';
+    fitBtn.textContent = 'Fill';
   } else if (currentFitMode === 'fill') {
     currentFitMode = 'actual';
     viewportCanvas.className = 'viewport-canvas mode-actual';
-    fitBtn.textContent = '1:1 Actual';
+    fitBtn.textContent = '1:1';
   } else {
     currentFitMode = 'fit';
     viewportCanvas.className = 'viewport-canvas';
-    fitBtn.textContent = '⤢ Fit';
+    fitBtn.textContent = 'Fit';
   }
 }
 
 function toggleTheaterMode() {
   isTheaterMode = !isTheaterMode;
   browserSection.classList.toggle('theater-mode', isTheaterMode);
-  theaterBtn.textContent = isTheaterMode ? '✕ Normal' : '⛶ Maximize';
+  theaterBtn.textContent = isTheaterMode ? 'Exit' : 'Maximize';
 }
 
 function openLightbox(src, title) {
@@ -756,6 +1036,8 @@ function closeLightbox(e) {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeLightbox();
+    closeApiSettings();
+    cancelPlanReview();
     if (isTheaterMode) toggleTheaterMode();
   }
 });
@@ -834,3 +1116,198 @@ function esc(str) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+// ── Model & API Settings Modal ────────────────────────────────────────────────
+let _cachedSettings = null;
+let _selectedSettingsProvider = 'meta';
+
+const MODEL_PRESETS = {
+  meta: ['muse-spark-1.3', 'muse-spark-1.1'],
+  gemini: ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'],
+  openai: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini'],
+  mock: ['mock-fast'],
+};
+
+function updateProviderBadges(info) {
+  if (!info) return;
+  window.__demoUrl = info.demo_url;
+  const prov = info.fast_provider || info.provider || 'mock';
+  const model = info.fast_model || 'mock-fast';
+  const hasKey = info.has_api_key !== false;
+
+  const badgeText = `${prov} · ${model}`;
+  const el = document.getElementById('provider-name');
+  if (el) el.textContent = badgeText;
+
+  const inlineRef = document.getElementById('inline-model-ref');
+  if (inlineRef) inlineRef.textContent = `model: ${prov}/${model}`;
+
+  const ind = document.getElementById('provider-indicator');
+  const keyBadge = document.getElementById('provider-key-badge');
+  if (ind) ind.classList.toggle('missing', !hasKey);
+  if (keyBadge) {
+    keyBadge.classList.toggle('missing', !hasKey);
+    keyBadge.textContent = prov === 'mock' ? 'MOCK' : (hasKey ? 'KEY OK' : 'NO KEY');
+  }
+
+  const badge = document.getElementById('provider-badge');
+  if (badge) {
+    const p = info.fast_price;
+    const priceTxt = p ? ` | $${p.input_per_1m}/$${p.output_per_1m} per 1M` : '';
+    badge.title = `Fast: ${info.fast_model} | Vision: ${info.vision_model}${priceTxt} — Click to configure model & API key`;
+  }
+}
+
+async function refreshProviderInfo() {
+  try {
+    const res = await fetch('/api/info');
+    if (!res.ok) return;
+    const info = await res.json();
+    updateProviderBadges(info);
+  } catch (e) {
+    // ignore transient load failure
+  }
+}
+
+async function openApiSettings() {
+  const modal = document.getElementById('api-settings-modal');
+  const fb = document.getElementById('settings-feedback');
+  if (fb) fb.style.display = 'none';
+  modal.classList.add('open');
+
+  try {
+    const res = await fetch('/api/settings');
+    if (!res.ok) throw new Error('Failed to load settings');
+    _cachedSettings = await res.json();
+    document.getElementById('settings-effort-fast').value = _cachedSettings.reasoning_effort_fast || 'minimal';
+    document.getElementById('settings-budget').value = _cachedSettings.max_cost_usd_per_run ?? 2.0;
+    selectSettingsProvider(_cachedSettings.llm_provider || 'meta');
+  } catch (err) {
+    showSettingsFeedback('Could not load settings: ' + err.message, false);
+  }
+}
+
+function closeApiSettings() {
+  const modal = document.getElementById('api-settings-modal');
+  if (modal) modal.classList.remove('open');
+}
+
+function selectSettingsProvider(prov) {
+  _selectedSettingsProvider = prov;
+  document.querySelectorAll('#settings-provider-tabs .provider-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.provider === prov);
+  });
+
+  const keySec = document.getElementById('settings-key-section');
+  const effortWrap = document.getElementById('settings-effort-wrap');
+  if (keySec) keySec.style.display = prov === 'mock' ? 'none' : '';
+  if (effortWrap) effortWrap.style.display = prov === 'meta' ? '' : 'none';
+
+  const cfg = (_cachedSettings && _cachedSettings.providers && _cachedSettings.providers[prov]) || {};
+  const keyInput = document.getElementById('settings-api-key');
+  const baseInput = document.getElementById('settings-api-base');
+  const fastInput = document.getElementById('settings-model-fast');
+  const visionInput = document.getElementById('settings-model-vision');
+  const statusEl = document.getElementById('settings-key-status');
+
+  if (keyInput) {
+    keyInput.value = '';
+    keyInput.type = 'password';
+    keyInput.placeholder = cfg.has_key
+      ? `Configured (${cfg.key_preview}) — leave blank to keep`
+      : `Enter ${prov.toUpperCase()} API key`;
+  }
+  const toggleBtn = document.querySelector('.toggle-vis-btn');
+  if (toggleBtn) toggleBtn.textContent = 'Show';
+
+  if (statusEl) {
+    statusEl.textContent = cfg.has_key ? `Configured (${cfg.key_preview})` : 'No key set';
+    statusEl.className = 'key-status-pill ' + (cfg.has_key ? 'configured' : 'missing');
+  }
+
+  if (baseInput) baseInput.value = cfg.api_base || '';
+  if (fastInput) fastInput.value = cfg.model_fast || '';
+  if (visionInput) visionInput.value = cfg.model_vision || '';
+
+  // Render model preset chips
+  const chipsRow = document.getElementById('settings-model-chips');
+  if (chipsRow) {
+    const list = MODEL_PRESETS[prov] || [];
+    chipsRow.innerHTML = list.length ? '<span class="preset-label">Models</span>' : '';
+    list.forEach(m => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'model-chip';
+      chip.textContent = m;
+      chip.onclick = () => {
+        fastInput.value = m;
+        visionInput.value = m;
+      };
+      chipsRow.appendChild(chip);
+    });
+  }
+}
+
+function toggleApiKeyVisibility() {
+  const inp = document.getElementById('settings-api-key');
+  const btn = document.querySelector('.toggle-vis-btn');
+  if (!inp) return;
+  const isPwd = inp.type === 'password';
+  inp.type = isPwd ? 'text' : 'password';
+  if (btn) btn.textContent = isPwd ? 'Hide' : 'Show';
+}
+
+function showSettingsFeedback(msg, ok) {
+  const fb = document.getElementById('settings-feedback');
+  if (!fb) return;
+  fb.textContent = msg;
+  fb.className = 'settings-feedback ' + (ok ? 'ok' : 'err');
+  fb.style.display = '';
+}
+
+async function saveApiSettings() {
+  const btn = document.getElementById('save-settings-btn');
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+
+  const payload = {
+    llm_provider: _selectedSettingsProvider,
+    api_key: document.getElementById('settings-api-key').value.trim() || null,
+    api_base: document.getElementById('settings-api-base').value.trim() || null,
+    model_fast: document.getElementById('settings-model-fast').value.trim() || null,
+    model_vision: document.getElementById('settings-model-vision').value.trim() || null,
+    reasoning_effort_fast: document.getElementById('settings-effort-fast').value,
+    max_cost_usd_per_run: parseFloat(document.getElementById('settings-budget').value) || 2.0,
+    persist_env: document.getElementById('settings-persist-env').checked,
+  };
+
+  try {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    _cachedSettings = data.settings;
+    updateProviderBadges(data.info);
+    logEntry('info', `Model settings updated: ${data.info.fast_provider} · ${data.info.fast_model}`);
+    showSettingsFeedback(`Active: ${data.info.fast_provider} · ${data.info.fast_model}`, true);
+    setTimeout(() => closeApiSettings(), 650);
+  } catch (err) {
+    showSettingsFeedback('Save failed: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save & Apply';
+  }
+}
+
+// ── Interactive Preview Initialization ────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  if (frameImg) {
+    frameImg.addEventListener('click', handleCanvasClick);
+    frameImg.addEventListener('wheel', handleCanvasWheel, { passive: false });
+  }
+  setWorkflowMode('direct');
+  refreshProviderInfo();
+});

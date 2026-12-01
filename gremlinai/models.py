@@ -122,12 +122,45 @@ class AuthConfig(BaseModel):
 
 class RunCreate(BaseModel):
     url: str
-    story: str
+    story: str = ""
+    run_mode: Literal["story", "direct_test", "direct_task", "interactive"] = "story"
+    instruction: str | None = None
+    expected: str | None = None
     auth: AuthConfig | None = None
     # password passed separately so it's never in any persisted model
     password: str = ""
     # Optional pre-reviewed / user-edited plan
     plan: TestPlan | None = None
+    keep_alive: bool = True
+
+
+class InteractionRequest(BaseModel):
+    action: Literal["click", "scroll", "type", "press", "goto"]
+    x: float | None = None
+    y: float | None = None
+    delta_x: float | None = 0.0
+    delta_y: float | None = 0.0
+    text: str | None = None
+    key: str | None = None
+    url: str | None = None
+
+
+class LiveInstructionRequest(BaseModel):
+    instruction: str
+    expected: str | None = None
+    mode: Literal["task", "test"] = "task"
+
+
+class LLMSettingsUpdate(BaseModel):
+    llm_provider: Literal["meta", "gemini", "openai", "mock"] | None = None
+    api_key: str | None = None
+    api_base: str | None = None
+    model_fast: str | None = None
+    model_vision: str | None = None
+    reasoning_effort_fast: str | None = None
+    reasoning_effort_vision: str | None = None
+    max_cost_usd_per_run: float | None = None
+    persist_env: bool = False
 
 
 class RunSummary(BaseModel):

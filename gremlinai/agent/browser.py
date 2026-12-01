@@ -171,6 +171,43 @@ class BrowserSession:
             pass  # timeout is fine — page may be a SPA
         await asyncio.sleep(0.3)
 
+    async def mouse_click(self, x: float, y: float) -> None:
+        """Direct mouse click at viewport coordinates (x, y)."""
+        if self._page and not self._page.is_closed():
+            try:
+                await self._page.mouse.click(x, y)
+                await asyncio.sleep(0.15)
+            except Exception as e:
+                logger.warning("mouse_click at (%.1f, %.1f) failed: %s", x, y, e)
+
+    async def mouse_wheel(self, delta_x: float = 0.0, delta_y: float = 0.0) -> None:
+        """Direct mouse wheel scroll."""
+        if self._page and not self._page.is_closed():
+            try:
+                await self._page.mouse.wheel(delta_x, delta_y)
+                await asyncio.sleep(0.1)
+            except Exception as e:
+                logger.warning("mouse_wheel failed: %s", e)
+
+    async def keyboard_type(self, text: str) -> None:
+        """Type text into currently focused element."""
+        if self._page and not self._page.is_closed():
+            try:
+                real = self._substitute(text)
+                await self._page.keyboard.type(real, delay=30)
+                await asyncio.sleep(0.1)
+            except Exception as e:
+                logger.warning("keyboard_type failed: %s", e)
+
+    async def keyboard_press(self, key: str) -> None:
+        """Press a keyboard key (e.g. Enter, Tab, Escape, Backspace)."""
+        if self._page and not self._page.is_closed():
+            try:
+                await self._page.keyboard.press(key)
+                await asyncio.sleep(0.1)
+            except Exception as e:
+                logger.warning("keyboard_press failed: %s", e)
+
     async def current_url(self) -> str:
         assert self._page
         return self._page.url

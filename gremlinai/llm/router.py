@@ -54,24 +54,33 @@ def _build_client(settings: Settings, provider: str) -> LLMClient:
         return MockLLMClient()
     if provider == "gemini":
         return OpenAICompatClient(
-            base_url=settings.gemini_base_url,
+            base_url=settings.gemini_base_url or "https://generativelanguage.googleapis.com/v1beta/openai/",
             api_key=settings.gemini_api_key,
-            fast_model=settings.gemini_model_fast,
-            vision_model=settings.gemini_model_vision,
+            fast_model=settings.gemini_model_fast or "gemini-flash-lite-latest",
+            vision_model=settings.gemini_model_vision or "gemini-flash-lite-latest",
             rpm=settings.llm_max_rpm,
             timeout_s=settings.llm_timeout_s,
         )
     if provider == "meta":
         return OpenAICompatClient(
-            base_url=settings.meta_api_base,
+            base_url=settings.meta_api_base or "https://api.meta.ai/v1",
             api_key=settings.meta_api_key,
-            fast_model=settings.meta_model_fast,
-            vision_model=settings.meta_model_vision,
+            fast_model=settings.meta_model_fast or "muse-spark-1.3",
+            vision_model=settings.meta_model_vision or "muse-spark-1.3",
             rpm=settings.llm_max_rpm,
             timeout_s=settings.llm_timeout_s,
             effort_fast=settings.llm_reasoning_effort_fast,
             effort_vision=settings.llm_reasoning_effort_vision,
             max_output_tokens=settings.llm_max_output_tokens,
+        )
+    if provider == "openai":
+        return OpenAICompatClient(
+            base_url=settings.openai_base_url or "https://api.openai.com/v1",
+            api_key=settings.openai_api_key,
+            fast_model=settings.openai_model_fast or "gpt-4o-mini",
+            vision_model=settings.openai_model_vision or "gpt-4o-mini",
+            rpm=settings.llm_max_rpm,
+            timeout_s=settings.llm_timeout_s,
         )
     raise ValueError(f"Unknown LLM provider: {provider!r}")
 

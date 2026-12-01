@@ -14,7 +14,10 @@ from pydantic import BaseModel
 from gremlinai.config import settings
 from gremlinai.db import db
 from gremlinai.events import EventType, event_bus
-from gremlinai.models import AuthConfig, RunCreate, TestPlan
+from gremlinai.models import (
+    AuthConfig, RunCreate, TestPlan, InteractionRequest,
+    LiveInstructionRequest, LLMSettingsUpdate,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -29,6 +32,59 @@ class PlanRequest(BaseModel):
     auth: AuthConfig | None = None
 
 
+def _mask_key(key: str) -> str:
+    k = (key or "").strip()
+    if not k:
+        return ""
+    if len(k) <= 8:
+        return "••••" + k[-2:]
+    return f"{k[:4]}••••{k[-4:]}"
+
+
+def _provider_has_key(provider: str) -> bool:
+    if provider == "mock":
+        return True
+    if provider == "meta":
+        return bool(settings.meta_api_key.strip())
+    if provider == "gemini":
+        return bool(settings.gemini_api_key.strip())
+    if provider == "openai":
+        return bool(settings.openai_api_key.strip())
+    return False
+
+
+def _models_for_provider(p: str) -> tuple[str, str]:
+    if p == "meta":
+        return settings.meta_model_fast or "muse-spark-1.3", settings.meta_model_vision or "muse-spark-1.3"
+    if p == "gemini":
+        return settings.gemini_model_fast or "gemini-flash-lite-latest", settings.gemini_model_vision or "gemini-flash-lite-latest"
+    if p == "openai":
+        return settings.openai_model_fast or "gpt-4o-mini", settings.openai_model_vision or "gpt-4o-mini"
+    return "mock-fast", "mock-vision"
+
+
+def _persist_env_updates(updates: dict[str, str]) -> None:
+    """Update or append key=value entries in local .env safely."""
+    env_path = Path(".env")
+    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+    remaining = dict(updates)
+    new_lines: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in line:
+            new_lines.append(line)
+            continue
+        k, _ = line.split("=", 1)
+        k_clean = k.strip()
+        if k_clean in remaining:
+            new_lines.append(f"{k_clean}={remaining.pop(k_clean)}")
+        else:
+            new_lines.append(line)
+    for k, v in remaining.items():
+        new_lines.append(f"{k}={v}")
+    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+
+
 # ── REST ──────────────────────────────────────────────────────────────────────
 
 @router.get("/api/info")
@@ -36,23 +92,134 @@ async def provider_info():
     """Which provider/models are active and what they cost (shown in the UI header)."""
     from gremlinai.llm.router import price_for
 
-    def models(p: str) -> tuple[str, str]:
-        if p == "meta":
-            return settings.meta_model_fast, settings.meta_model_vision
-        if p == "gemini":
-            return settings.gemini_model_fast, settings.gemini_model_vision
-        return "mock-fast", "mock-vision"
-
     fp = settings.llm_fast_provider or settings.llm_provider
     vp = settings.llm_vision_provider or settings.llm_provider
-    fast, vision = models(fp)[0], models(vp)[1]
+    fast, vision = _models_for_provider(fp)[0], _models_for_provider(vp)[1]
     import os
     demo_url = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}/demo/"
     return {
         "demo_url": demo_url,
+        "provider": settings.llm_provider,
+        "has_api_key": _provider_has_key(fp),
         "fast_provider": fp, "fast_model": fast, "fast_price": price_for(fast),
         "vision_provider": vp, "vision_model": vision, "vision_price": price_for(vision),
     }
+
+
+@router.get("/api/settings")
+async def get_llm_settings():
+    """Return current LLM configuration with masked API keys (never raw secrets)."""
+    return {
+        "llm_provider": settings.llm_provider,
+        "reasoning_effort_fast": settings.llm_reasoning_effort_fast,
+        "reasoning_effort_vision": settings.llm_reasoning_effort_vision,
+        "max_cost_usd_per_run": settings.max_cost_usd_per_run,
+        "providers": {
+            "meta": {
+                "has_key": bool(settings.meta_api_key.strip()),
+                "key_preview": _mask_key(settings.meta_api_key),
+                "api_base": settings.meta_api_base or "https://api.meta.ai/v1",
+                "model_fast": settings.meta_model_fast or "muse-spark-1.3",
+                "model_vision": settings.meta_model_vision or "muse-spark-1.3",
+            },
+            "gemini": {
+                "has_key": bool(settings.gemini_api_key.strip()),
+                "key_preview": _mask_key(settings.gemini_api_key),
+                "api_base": settings.gemini_base_url or "https://generativelanguage.googleapis.com/v1beta/openai/",
+                "model_fast": settings.gemini_model_fast or "gemini-flash-lite-latest",
+                "model_vision": settings.gemini_model_vision or "gemini-flash-lite-latest",
+            },
+            "openai": {
+                "has_key": bool(settings.openai_api_key.strip()),
+                "key_preview": _mask_key(settings.openai_api_key),
+                "api_base": settings.openai_base_url or "https://api.openai.com/v1",
+                "model_fast": settings.openai_model_fast or "gpt-4o-mini",
+                "model_vision": settings.openai_model_vision or "gpt-4o-mini",
+            },
+            "mock": {
+                "has_key": True,
+                "key_preview": "No key required",
+                "api_base": "",
+                "model_fast": "mock-fast",
+                "model_vision": "mock-vision",
+            },
+        },
+    }
+
+
+@router.post("/api/settings")
+async def update_llm_settings(body: LLMSettingsUpdate):
+    """Update active LLM provider, models, base URL, and API key from the UI."""
+    env_updates: dict[str, str] = {}
+
+    if body.llm_provider is not None:
+        settings.llm_provider = body.llm_provider
+        # Clear role overrides so UI provider selection takes effect cleanly
+        settings.llm_fast_provider = ""
+        settings.llm_vision_provider = ""
+        env_updates["LLM_PROVIDER"] = body.llm_provider
+
+    prov = settings.llm_provider
+
+    if prov == "meta":
+        if body.api_key is not None and body.api_key.strip():
+            settings.meta_api_key = body.api_key.strip()
+            env_updates["META_API_KEY"] = settings.meta_api_key
+        if body.api_base is not None and body.api_base.strip():
+            settings.meta_api_base = body.api_base.strip()
+            env_updates["META_API_BASE"] = settings.meta_api_base
+        if body.model_fast is not None and body.model_fast.strip():
+            settings.meta_model_fast = body.model_fast.strip()
+            env_updates["META_MODEL_FAST"] = settings.meta_model_fast
+        if body.model_vision is not None and body.model_vision.strip():
+            settings.meta_model_vision = body.model_vision.strip()
+            env_updates["META_MODEL_VISION"] = settings.meta_model_vision
+    elif prov == "gemini":
+        if body.api_key is not None and body.api_key.strip():
+            settings.gemini_api_key = body.api_key.strip()
+            env_updates["GEMINI_API_KEY"] = settings.gemini_api_key
+        if body.api_base is not None and body.api_base.strip():
+            settings.gemini_base_url = body.api_base.strip()
+            env_updates["GEMINI_BASE_URL"] = settings.gemini_base_url
+        if body.model_fast is not None and body.model_fast.strip():
+            settings.gemini_model_fast = body.model_fast.strip()
+            env_updates["GEMINI_MODEL_FAST"] = settings.gemini_model_fast
+        if body.model_vision is not None and body.model_vision.strip():
+            settings.gemini_model_vision = body.model_vision.strip()
+            env_updates["GEMINI_MODEL_VISION"] = settings.gemini_model_vision
+    elif prov == "openai":
+        if body.api_key is not None and body.api_key.strip():
+            settings.openai_api_key = body.api_key.strip()
+            env_updates["OPENAI_API_KEY"] = settings.openai_api_key
+        if body.api_base is not None and body.api_base.strip():
+            settings.openai_base_url = body.api_base.strip()
+            env_updates["OPENAI_BASE_URL"] = settings.openai_base_url
+        if body.model_fast is not None and body.model_fast.strip():
+            settings.openai_model_fast = body.model_fast.strip()
+            env_updates["OPENAI_MODEL_FAST"] = settings.openai_model_fast
+        if body.model_vision is not None and body.model_vision.strip():
+            settings.openai_model_vision = body.model_vision.strip()
+            env_updates["OPENAI_MODEL_VISION"] = settings.openai_model_vision
+
+    if body.reasoning_effort_fast is not None:
+        settings.llm_reasoning_effort_fast = body.reasoning_effort_fast
+        env_updates["LLM_REASONING_EFFORT_FAST"] = body.reasoning_effort_fast
+    if body.reasoning_effort_vision is not None:
+        settings.llm_reasoning_effort_vision = body.reasoning_effort_vision
+        env_updates["LLM_REASONING_EFFORT_VISION"] = body.reasoning_effort_vision
+    if body.max_cost_usd_per_run is not None:
+        settings.max_cost_usd_per_run = body.max_cost_usd_per_run
+        env_updates["MAX_COST_USD_PER_RUN"] = str(body.max_cost_usd_per_run)
+
+    if body.persist_env and env_updates:
+        try:
+            _persist_env_updates(env_updates)
+        except Exception as exc:
+            logger.warning("Could not persist .env updates: %s", exc)
+
+    info = await provider_info()
+    full_settings = await get_llm_settings()
+    return {"ok": True, "info": info, "settings": full_settings}
 
 
 @router.post("/api/plan")
@@ -81,10 +248,11 @@ async def create_run(body: RunCreate, background_tasks: BackgroundTasks):
     _cancel_events[run_id] = cancel
 
     auth = body.auth
+    initial_status = "interactive" if body.run_mode == "interactive" else "planning"
     await db.create_run(
         run_id=run_id,
         url=body.url,
-        story=body.story,
+        story=body.story or body.instruction or f"Run ({body.run_mode})",
         auth_mode=auth.mode if auth else "none",
         auth_username=auth.username if auth else "",
         auth_login_url=auth.login_url or "" if auth else "",
@@ -93,7 +261,42 @@ async def create_run(body: RunCreate, background_tasks: BackgroundTasks):
     from gremlinai.agent.runner import execute_run
     background_tasks.add_task(execute_run, run_id, body, settings, event_bus, cancel, db)
 
-    return {"run_id": run_id, "status": "planning"}
+    return {"run_id": run_id, "status": initial_status}
+
+
+@router.post("/api/runs/{run_id}/interact")
+async def interact_run(run_id: str, body: InteractionRequest):
+    """Direct mouse, wheel, keyboard, or navigation action on the live browser."""
+    from gremlinai.agent.runner import execute_live_interaction
+    res = await execute_live_interaction(
+        run_id,
+        action=body.action,
+        x=body.x,
+        y=body.y,
+        delta_x=body.delta_x,
+        delta_y=body.delta_y,
+        text=body.text,
+        key=body.key,
+        url=body.url,
+    )
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Interaction failed"))
+    return res
+
+
+@router.post("/api/runs/{run_id}/instruct")
+async def instruct_run(run_id: str, body: LiveInstructionRequest):
+    """Execute a direct live instruction or task on the running browser session."""
+    from gremlinai.agent.runner import execute_live_instruction
+    res = await execute_live_instruction(
+        run_id,
+        instruction=body.instruction,
+        expected=body.expected,
+        mode=body.mode,
+    )
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Live instruction failed"))
+    return res
 
 
 @router.get("/api/runs/{run_id}")
@@ -174,6 +377,29 @@ async def export_github(bug_id: str):
 async def ws_run(websocket: WebSocket, run_id: str):
     q = event_bus.subscribe(run_id)
     await websocket.accept()
+
+    # Async receiver for client-sent interaction events over WebSocket
+    async def _client_receiver():
+        from gremlinai.agent.runner import execute_live_interaction
+        try:
+            while True:
+                msg = await websocket.receive_json()
+                if msg.get("type") == "interact":
+                    await execute_live_interaction(
+                        run_id,
+                        action=msg.get("action", "click"),
+                        x=msg.get("x"),
+                        y=msg.get("y"),
+                        delta_x=msg.get("delta_x", 0),
+                        delta_y=msg.get("delta_y", 0),
+                        text=msg.get("text"),
+                        key=msg.get("key"),
+                    )
+        except Exception:
+            pass
+
+    recv_task = asyncio.create_task(_client_receiver())
+
     try:
         while True:
             try:
@@ -191,11 +417,12 @@ async def ws_run(websocket: WebSocket, run_id: str):
             except Exception:
                 break
 
-            if event.type in (EventType.RUN_FINISHED, EventType.RUN_ERROR):
+            if event.type == EventType.RUN_ERROR:
                 break
     except WebSocketDisconnect:
         pass
     finally:
+        recv_task.cancel()
         event_bus.unsubscribe(run_id, q)
 
 

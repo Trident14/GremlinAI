@@ -54,11 +54,9 @@
   // ---- Show the real provider / model / price in the header ----
   fetch('/api/info').then(r => r.json()).then(i => {
     window.__demoUrl = i.demo_url;
-    const el = $('provider-name'); if (!el) return;
-    el.textContent = i.fast_provider + ' · ' + i.fast_model;
-    const p = i.fast_price;
-    $('provider-badge').title = 'Fast: ' + i.fast_model + ' | Vision: ' + i.vision_model +
-      (p ? ' | $' + p.input_per_1m + ' in / $' + p.output_per_1m + ' out per 1M tokens' : ' | price unknown (add to pricing.json)');
+    if (typeof window.updateProviderBadges === 'function') {
+      window.updateProviderBadges(i);
+    }
   }).catch(() => {});
 
   // ---- Insert preset chips under the story box ----
@@ -66,7 +64,7 @@
   if (story) {
     const row = document.createElement('div');
     row.className = 'preset-row';
-    row.innerHTML = '<span class="label-hint">Try a preset:</span>' +
+    row.innerHTML = '<span class="preset-label">Presets</span>' +
       '<button type="button" class="preset-chip" onclick="loadPreset(\'demo\')">Demo shop (with bugs)</button>' +
       '<button type="button" class="preset-chip" onclick="loadPreset(\'clean\')">Demo shop (clean)</button>' +
       '<button type="button" class="preset-chip" onclick="loadPreset(\'signup\')">Demo signup form</button>' +
@@ -84,7 +82,7 @@
 
   // ---- Verdict overlay ----
   function confetti() {
-    const colors = ['#3155f6', '#10162f', '#7890ff', '#69708a'];
+    const colors = ['#FF5722', '#FF6B35', '#E2E8F0', '#94A3B8', '#FF8A65'];
     for (let i = 0; i < 90; i++) {
       const c = document.createElement('i');
       c.className = 'confetti';
@@ -111,7 +109,7 @@
     } catch (e) { /* overlay still works without stats */ }
     const pct = total ? Math.round(passed / total * 100) : 0;
     const key = verdict === 'APPROVED' ? 'APPROVED' : verdict === 'REJECTED' ? 'REJECTED' : 'NEEDS';
-    const colors = { APPROVED: '#15803d', REJECTED: '#d92d20', NEEDS: '#3155f6' };
+    const colors = { APPROVED: '#10B981', REJECTED: '#EF4444', NEEDS: '#FF5722' };
     const ring = $('verdict-ring');
     ring.style.setProperty('--c', colors[key]);
     ring.dataset.label = pct + '%';

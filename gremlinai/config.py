@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # ── LLM provider ──────────────────────────────────────────────────────────
-    llm_provider: str = "mock"           # gemini | meta | mock
+    llm_provider: str = "mock"           # gemini | meta | openai | mock
 
     # Gemini
     gemini_api_key: str = ""
@@ -19,9 +19,15 @@ class Settings(BaseSettings):
 
     # Meta
     meta_api_key: str = ""
-    meta_api_base: str = ""
-    meta_model_fast: str = ""
-    meta_model_vision: str = ""
+    meta_api_base: str = "https://api.meta.ai/v1"
+    meta_model_fast: str = "muse-spark-1.3"
+    meta_model_vision: str = "muse-spark-1.3"
+
+    # OpenAI / Custom OpenAI-compatible
+    openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    openai_model_fast: str = "gpt-4o-mini"
+    openai_model_vision: str = "gpt-4o-mini"
 
     # Per-role overrides (optional — leave blank to use llm_provider for both)
     llm_fast_provider: str = ""
