@@ -1,0 +1,62 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets.json
+storage_state*.json       # SSO/MFA session file users can paste into the UI
+*-credentials.json        # cloud service-account keys, if an integration is added later
+
+# Python environments, build products, and caches
+.venv/
+venv/
+env/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+*.cover
+htmlcov/
+build/
+dist/
+
+# Runtime data and generated evidence
+runs/
+*.db
+*.sqlite
+*.sqlite3
+playwright-report/
+test-results/
+blob-report/
+
+# Logs and process artifacts
+*.log
+logs/
+nohup.out
+*.pid
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.bak
+.ipynb_checkpoints/
+
+# JavaScript dependencies
+node_modules/
+
+# Documentation
+DECISIONS.md
+DEPLOY.md
+Dockerfile
+render.yaml

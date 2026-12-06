@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="100%" height="100%">
+  <defs>
+    <radialGradient id="magma-ambient" cx="50%" cy="46%" r="36%">
+      <stop offset="0%" stop-color="#FF5722" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#06080F" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="800" fill="#06080F"/>
+  <rect width="1280" height="800" fill="url(#magma-ambient)"/>
+
+  <g transform="translate(640, 355)">
+    <rect x="-28" y="-28" width="56" height="56" rx="14" fill="#101522" stroke="rgba(203,213,225,0.16)" stroke-width="1.5"/>
+    <rect x="-14" y="-11" width="28" height="22" rx="3" fill="none" stroke="#94A3B8" stroke-width="1.6"/>
+    <line x1="-14" y1="-4" x2="14" y2="-4" stroke="rgba(203,213,225,0.28)" stroke-width="1.4"/>
+    <circle cx="0" cy="4" r="3" fill="#FF5722"/>
+  </g>
+
+  <text x="640" y="422" text-anchor="middle" fill="#F1F5F9" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-weight="600" font-size="16" letter-spacing="-0.3">Live Browser Standby</text>
+  <text x="640" y="448" text-anchor="middle" fill="#64748B" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="13">Configure a target URL on the left and run an instruction, UAT suite, or interactive session.</text>
+</svg>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GremlinAI — Autonomous UAT & security agent</title>
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 11 1 3l8 4.5Z M20 11l3-8-8 4.5Z" fill="#fff"/><circle cx="12" cy="14" r="8" fill="#fff"/></svg></span>
+    GremlinAI
+    <span class="tag">UAT &amp; security agent</span>
+  </div>
+  <div class="top-actions">
+    <div class="chip" id="badge"><span class="dot"></span> connecting…</div>
+    <button class="iconbtn" id="openSettings" title="Model &amp; API key settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" width="17" height="17"><path d="M12 15a3 3 0 100-6 3 3 0 000 6Z" stroke="currentColor" stroke-width="1.6"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3H9.8l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4.4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5a7 7 0 0 0 .1-1.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section id="setupView">
+    <div class="hero">
+      <span class="eyebrow"><span class="dot"></span> AI UAT &amp; security testing</span>
+      <h1>Sign off a release without clicking through it yourself</h1>
+      <p>Paste a user story. GremlinAI plans the checks, drives a real browser, verifies each acceptance criterion, and reports what broke — with screenshots, a tamper check, and a sign-off report your PM can approve.</p>
+    </div>
+
+    <div class="stats-row" id="statsRow">
+      <div class="stat"><div class="num">4</div><div class="lbl">steps / min, roughly</div></div>
+      <div class="stat"><div class="num">2</div><div class="lbl">modes: functional + security</div></div>
+      <div class="stat"><div class="num">0</div><div class="lbl">passwords ever stored</div></div>
+    </div>
+
+    <div class="setup-grid">
+      <div class="panel">
+        <h2>Target &amp; story</h2>
+        <label for="url">Website to test</label>
+        <input type="url" id="url" placeholder="https://staging.yourapp.com" autocomplete="off">
+        <label for="story">User story and acceptance criteria</label>
+        <textarea id="story" placeholder="As a shopper, I can ...&#10;AC1: ...&#10;AC2: ..."></textarea>
+        <div class="field-hint">Plain English. GremlinAI turns this into an editable test plan before it runs.</div>
+
+        <details class="collapse" open>
+          <summary>Login (optional)</summary>
+          <div class="field-hint" style="margin-top:8px">Use a dedicated test account. The AI only ever sees <code>{{USERNAME}}</code> / <code>{{PASSWORD}}</code> placeholders — the real password never reaches the model, logs, or reports.</div>
+          <label for="user">Username or email</label>
+          <input type="text" id="user" autocomplete="off">
+          <label for="pass">Password</label>
+          <input type="password" id="pass" autocomplete="new-password">
+          <label for="loginurl">Login page URL (if different)</label>
+          <input type="url" id="loginurl" autocomplete="off">
+          <div class="toggle" style="margin-top:14px">
+            <input type="checkbox" id="prelogin"><label for="prelogin" style="margin:0;font-weight:500">Log in before testing (off = the story itself tests login)</label>
+          </div>
+        </details>
+      </div>
+
+      <div class="panel">
+        <h2>Run</h2>
+        <div class="field-hint" style="margin-bottom:14px">GremlinAI drives a real Chromium browser and streams it live as it works.</div>
+        <button class="btn primary" id="start" style="width:100%;justify-content:center;padding:12px">Start test run</button>
+        <button class="btn" id="demoBtn" type="button" style="width:100%;justify-content:center;margin-top:10px">Load the sample demo shop</button>
+        <div class="err-box" id="err" role="alert"></div>
+
+        <details class="collapse">
+          <summary>Security checks (optional, separate from the UAT run)</summary>
+          <div class="field-hint" style="margin:10px 0 14px">Tamper checks and a capped load check against your own site. Not a full penetration test — see notes below each result.</div>
+          <div class="authorize">
+            <input type="checkbox" id="authorized">
+            <label for="authorized" style="margin:0">I own this site or have written permission to test it, including sending malformed and concurrent requests.</label>
+          </div>
+          <button class="btn sm" id="runTamper" type="button">Run tamper check</button>
+
+          <div class="field-hint" style="margin:16px 0 8px">Load check — hits one or more real endpoints concurrently (capped). Add the login/checkout/search calls your site actually uses for a more realistic check than one URL alone.</div>
+          <div id="loadTargets"></div>
+          <div class="row" style="margin:8px 0 10px">
+            <button class="btn sm ghost" id="addLoadTarget" type="button">+ Add endpoint</button>
+          </div>
+          <div class="row">
+            <label style="margin:0;font-weight:500;font-size:12.5px">Concurrency</label>
+            <input type="number" id="loadConcurrency" value="10" min="1" max="50" style="width:70px">
+            <label style="margin:0;font-weight:500;font-size:12.5px">Duration (s)</label>
+            <input type="number" id="loadDuration" value="10" min="1" max="60" style="width:70px">
+            <button class="btn sm" id="runLoad" type="button">Run load check</button>
+          </div>
+          <div id="secResults"></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="runView" style="display:none">
+    <div class="runbar" id="runbar">
+      <div class="runbar-left">
+        <span class="pill" id="status"><span class="dot"></span>queued</span>
+        <span class="target-url" id="runurl"></span>
+      </div>
+      <div class="row">
+        <button class="btn sm" id="pauseBtn">Pause</button>
+        <button class="btn brand sm" id="resumeBtn" style="display:none">Resume</button>
+        <button class="btn danger sm" id="stop">Stop</button>
+        <button class="btn sm" id="again" style="display:none">New run</button>
+      </div>
+    </div>
+    <div class="banner" id="banner" role="status" aria-live="polite"></div>
+
+    <div class="stage" id="stage">
+      <div class="viewer">
+        <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="addr" id="addr">about:blank</div></div>
+        <div class="screen" id="screen">
+          <div class="empty-screen" id="emptyScreen">Waiting for the browser to start…</div>
+          <img id="frame" alt="Live view of the browser being tested" style="display:none;cursor:crosshair" title="Click to click here in the live browser">
+          <div class="target-box" id="target"></div>
+          <div class="caption" id="caption"></div>
+        </div>
+        <div class="log" id="log" aria-label="Agent activity log"></div>
+      </div>
+      <aside class="side">
+        <div class="card" id="liveCard">
+          <h3>Live control</h3>
+          <div class="field-hint" style="margin-bottom:10px">Click the browser view to click there. The session stays open after the run finishes, so you can keep poking at it.</div>
+          <div class="row" style="margin-bottom:10px">
+            <button class="btn sm" id="liveScrollUp" type="button" title="Scroll up">↑ Scroll</button>
+            <button class="btn sm" id="liveScrollDown" type="button" title="Scroll down">↓ Scroll</button>
+            <button class="btn sm" id="livePressEnter" type="button" title="Press Enter">⏎ Enter</button>
+          </div>
+          <div class="row" style="margin-bottom:10px">
+            <input type="text" id="liveTypeText" placeholder="Type this into the focused field…" style="flex:1;min-width:0">
+            <button class="btn sm" id="liveTypeBtn" type="button">Type</button>
+          </div>
+          <div class="row" style="margin-bottom:14px">
+            <input type="url" id="liveGotoUrl" placeholder="Go to a URL…" style="flex:1;min-width:0">
+            <button class="btn sm" id="liveGotoBtn" type="button">Go</button>
+          </div>
+          <div class="field-hint" style="margin-bottom:6px">Or give the AI a free-form instruction:</div>
+          <div class="row" style="margin-bottom:8px">
+            <label class="toggle" style="margin:0"><input type="radio" name="liveMode" value="task" checked> Do this (task)</label>
+            <label class="toggle" style="margin:0"><input type="radio" name="liveMode" value="test"> Check this (assertion)</label>
+          </div>
+          <div class="row">
+            <input type="text" id="liveInstruction" placeholder="e.g. Add the second product to the cart" style="flex:1;min-width:0">
+            <button class="btn sm brand" id="liveInstructBtn" type="button">Run</button>
+          </div>
+          <div class="field-hint" id="liveStatus" style="margin-top:8px"></div>
+        </div>
+        <div class="card"><h3>Test plan</h3><ol class="steps" id="steps"><li class="field-hint">The plan appears once the AI has read your story.</li></ol></div>
+        <div class="card final-card" id="finalCard">
+          <h3>Result</h3>
+          <div class="verdict-row"><span class="pill" id="overall">—</span></div>
+          <div class="row">
+            <a class="btn primary sm" id="reportBtn" target="_blank" rel="noopener">Open sign-off report</a>
+            <a class="btn sm" id="pdfBtn">Download PDF</a>
+          </div>
+          <div class="metrics-line" id="metrics"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer" aria-label="Model settings">
+  <div class="drawer-head"><h2>Model &amp; API key</h2><button class="iconbtn" id="closeSettings" aria-label="Close">✕</button></div>
+  <label for="providerSelect">Provider</label>
+  <select id="providerSelect">
+    <option value="mock">Mock (offline, no key needed)</option>
+    <option value="gemini">Gemini</option>
+    <option value="meta">Meta</option>
+    <option value="openai">OpenAI-compatible</option>
+  </select>
+  <label for="apiKey">Your API key</label>
+  <div class="key-row">
+    <input type="password" id="apiKey" placeholder="Paste your key">
+    <button class="btn sm" id="saveKey">Save</button>
+  </div>
+  <div class="field-hint" id="keyStatus"></div>
+  <div class="note-box">
+    <strong>Open source:</strong> bring your own key — nothing is billed to us, nothing leaves this server.<br><br>
+    <strong>Hosted (coming soon):</strong> skip this step entirely; the model is built into your plan.
+  </div>
+</aside>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
